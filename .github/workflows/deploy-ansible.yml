@@ -15,6 +15,11 @@ on:
   # Fired by Class-Compass's own trigger-deploy.yml on every push to its
   # master -- that repo has no deploy automation of its own, so this is the
   # only thing that gets a content/data change from GitHub onto classcompass01.
+  # A dispatch runs ONLY the classcompass01 steps below (the other steps are
+  # skipped via `if: github.event_name != 'repository_dispatch'`), so an
+  # unrelated host being down can't block a site deploy. Steps run in order
+  # and the job stops at the first failure, so before this split a single
+  # unreachable host (k3s-master01, 2026-11-26) left classcompass.io stale.
   repository_dispatch:
     types: [classcompass-deploy]
 
@@ -39,25 +44,30 @@ jobs:
         run: git -C /home/kyle/homelab pull
 
       - name: Run deploy_postgres playbook
+        if: github.event_name != 'repository_dispatch'
         working-directory: Ansible
         run: >
           ansible-playbook playbooks/deploy_postgres.yml
           --vault-password-file /home/kyle/homelab/Ansible/.vault_pass
 
       - name: Run deploy_monitoring playbook
+        if: github.event_name != 'repository_dispatch'
         working-directory: Ansible
         run: >
           ansible-playbook playbooks/deploy_monitoring.yml
           --vault-password-file /home/kyle/homelab/Ansible/.vault_pass
 
       - name: Run deploy_plex playbook
+        if: github.event_name != 'repository_dispatch'
         working-directory: Ansible
         run: ansible-playbook playbooks/deploy_plex.yml
 
-      - name: Run deploy_node_exporter_k3s playbook
-        working-directory: Ansible
-        run: ansible-playbook playbooks/deploy_node_exporter_k3s.yml
+      # deploy_node_exporter_k3s.yml removed from CI 2026-11-26: k3s-master01
+      # is shelved (see Docs/Kubernetes.md). The playbook is kept -- run it by
+      # hand if the node comes back, or re-add this step.
 
+      # The two classcompass01 steps below have no `if:`, so they run on
+      # every trigger, including Class-Compass's repository_dispatch.
       - name: Run bootstrap_docker playbook (classcompass01)
         working-directory: Ansible
         run: ansible-playbook playbooks/bootstrap_docker.yml

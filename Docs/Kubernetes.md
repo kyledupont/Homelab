@@ -8,6 +8,8 @@ Career-relevant the same way Terraform/Ansible/Vault were: container orchestrati
 
 Status: **Single-node K3s cluster built and verified 2026-07-24** — `k3s-master01` provisioned via Terraform, K3s installed via Ansible, a real workload deployed and confirmed reachable over HTTP with traffic load-balanced across pods, then torn down (it was a smoke test, not a service worth keeping running).
 
+**Shelved 2026-11-26.** Nothing runs on the cluster, and `k3s-master01` is no longer part of CI: the `deploy_node_exporter_k3s.yml` step was removed from `deploy-ansible.yml` after the node being down blocked a Class Compass deploy. The playbook, manifests and Terraform file are all kept. To bring it back: power the VM on, run `ansible-playbook playbooks/deploy_node_exporter_k3s.yml` from `automation01`, and re-add the CI step if you want it managed automatically again. Prometheus still lists `192.168.1.60:9100` as a target in `Docker/Monitoring/prometheus.yml`, so it reports that target as down while the VM is off.
+
 ## Why K3s, and why single-node
 
 **K3s over full/vanilla Kubernetes (kubeadm):** K3s is a CNCF-certified, fully API-compatible Kubernetes distribution built specifically for resource-constrained environments — ships as a single ~70MB binary, SQLite instead of a separate etcd cluster, no standalone control-plane components to run. Everything that transfers to real-world/CKA-relevant K8s knowledge (`kubectl`, manifests, Deployments/Services/Ingress) is identical — K3s isn't "K8s for beginners," it's the same API surface with lighter plumbing underneath.

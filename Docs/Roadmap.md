@@ -79,3 +79,11 @@ wired into CI. Order of operations, and who does what:
 | 9 | Create `host_vars/agents01/vault.yml` and add `vault_tailscale_router_authkey` to automation01's vault | Kyle on automation01 |
 | 10 | Run `configure_tailscale_router.yml`, approve the route; run `deploy_agents01.yml` | automation01 |
 | 11 | Install Herdr on desktop + phone, add `kyle@agents01` | Kyle |
+
+### agents01 status (2026-12-01)
+- Hermes v0.23.5 is live as the `hermes-gateway` systemd service (provider `anthropic`, model `claude-sonnet-5-5`).
+  Discord bot "Hermes Homelab" is limited to Kyle's user ID and one private channel, and needs an @-mention.
+- Gotcha: running `hermes chat` by hand auto-starts a background gateway (`--idle-exit`). If that one is running,
+  the systemd unit exits with status 75 ("host gateway already serves profile"). Fix: kill the stray process,
+  then `systemctl restart hermes-gateway`.
+- herdr-core `hc` 0.1.23 installed for `kyle`. Tailscale: agents01 = `tag:agent`, Tailscale SSH on.

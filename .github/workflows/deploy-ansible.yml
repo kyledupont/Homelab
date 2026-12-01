@@ -12,8 +12,9 @@ on:
       # deploy_plex.yml's compose dir - same reasoning as Docker/Monitoring/**
       - "Docker/Media/**"
   workflow_dispatch:
-  # Fired by Class-Compass's own trigger-deploy.yml on every push to its
-  # master -- that repo has no deploy automation of its own, so this is the
+  # Fired by Class-Compass's build-image.yml after it builds and pushes the
+  # image for a push to its
+  # master, with client_payload.image_tag = that commit SHA. This is the
   # only thing that gets a content/data change from GitHub onto classcompass01.
   # A dispatch runs ONLY the classcompass01 steps below (the other steps are
   # skipped via `if: github.event_name != 'repository_dispatch'`), so an
@@ -74,6 +75,13 @@ jobs:
 
       - name: Run deploy_classcompass playbook
         working-directory: Ansible
+        # Class-Compass's build-image.yml sends the commit SHA it just built
+        # and pushed to ghcr.io. Push/manual runs have no payload -> latest.
+        # Passed through env, not pasted into the command, so the payload
+        # can't inject shell; the playbook also checks it is a hex SHA.
+        env:
+          IMAGE_TAG: ${{ github.event.client_payload.image_tag || 'latest' }}
         run: >
           ansible-playbook playbooks/deploy_classcompass.yml
           --vault-password-file /home/kyle/homelab/Ansible/.vault_pass
+          -e "classcompass_image_tag=$IMAGE_TAG"

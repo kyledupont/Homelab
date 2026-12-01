@@ -108,6 +108,47 @@ No NFS mount needed here (unlike Postgres/Plex) — the app's only persistent st
 stays on `automation01`'s shared container; `classcompass01` just makes a LAN-only client connection to
 it, no change to `automation01`'s own exposure.
 
+### Image built in CI, not on classcompass01 (2026-12-01)
+
+**Why.** `deploy_classcompass.yml` used to run `docker compose up -d --build` on the VM, which runs
+`next build`. That step needs about 1.5–2.5 GB of RAM and was OOM-killed at 2 GB, while the finished app
+only uses ~110 MB. Building on the production box also meant a bad build could take the site down mid-deploy.
+
+**How it works now.** "Build once, ship the artifact" — the standard CI/CD split:
+
+1. Push to Class-Compass `master` → its `.github/workflows/build-image.yml` builds the image on a
+   GitHub-hosted runner and pushes it to **GHCR** (GitHub Container Registry) as
+   `ghcr.io/kyledupont/class-compass:<commit-sha>` and `:latest`, authenticating with the workflow's own
+   `GITHUB_TOKEN` (`packages: write`). No PAT needed for the push.
+2. It then fires the same `classcompass-deploy` dispatch at this repo, now with
+   `client_payload.image_tag: <commit-sha>`.
+3. `deploy-ansible.yml` passes that tag to `deploy_classcompass.yml` as `-e classcompass_image_tag=...`.
+   The playbook checks out the same commit (for `docker-compose.yml` and `data/`), logs in to GHCR,
+   runs `docker compose pull` + `up -d` with `IMAGE_TAG=<sha>`, and prunes images older than a week.
+
+Tagging by SHA (not just `latest`) means every deploy names an exact, immutable build. **Rollback** =
+re-run the playbook with an older SHA:
+```bash
+cd ~/homelab/Ansible
+ansible-playbook playbooks/deploy_classcompass.yml --vault-password-file .vault_pass -e classcompass_image_tag=<older-sha>
+```
+A manual run with no `-e` deploys `:latest`.
+
+**Build-time vs runtime config.** `NEXT_PUBLIC_*` values are compiled into the browser JavaScript by
+`next build`, so the VM's `.env` can't change them any more. They're now Class-Compass repository
+*variables* (public values, not secrets): `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
+`NEXT_PUBLIC_ADSENSE_CLIENT_ID`, same values as `turnstile_site_key` / `adsense_client_id` in
+`host_vars/classcompass01/vars.yml`. Everything server-side (DB URL, secrets) is still read at runtime
+from the `.env` this playbook renders.
+
+**Pull credential.** The package is private, so classcompass01 needs a read-only token:
+`vault_ghcr_pull_token` in `host_vars/classcompass01/vault.yml` — a classic PAT with **only
+`read:packages`** (fine-grained PATs don't cover GHCR yet). Least privilege: it can download images, not
+push them or read code. The login is stored in `~/.docker/config.json` on the VM.
+
+**RAM.** With no build on the box, `Terraform/proxmox/classcompass01.tf` is back to 2048 MB. Needs a
+`terraform apply`, which restarts the VM (a minute or so of downtime).
+
 ## Running it
 
 Manually, from `automation01` (SSH in, or however you're driving it):
@@ -122,7 +163,7 @@ Or automatically — see below.
 
 **Status: wired up 2026-07-23, extended 2026-08-03, split 2026-11-26.** [`.github/workflows/deploy-ansible.yml`](../.github/workflows/deploy-ansible.yml) runs `deploy_postgres.yml`, `deploy_monitoring.yml`, `deploy_plex.yml`, `bootstrap_docker.yml`, and `deploy_classcompass.yml` (in sequence, one job) on every push to `main` that touches `Ansible/**` (plus a manual `workflow_dispatch` trigger). All playbooks are idempotent, so running one even when only another actually changed is a harmless no-op rather than something worth conditionally skipping — not worth the added complexity of path-based job selection at this scale.
 
-**Also fires on `repository_dispatch` (added 2026-08-03).** Class-Compass is a separate repo with no deploy automation of its own — a push there just sits on GitHub until something tells `classcompass01` to `git pull`. Its own `.github/workflows/trigger-deploy.yml` fires a `repository_dispatch` (`event_type: classcompass-deploy`) into this repo on every push to its `master`, which lands here and runs **only the two classcompass01 steps** (`bootstrap_docker.yml` + `deploy_classcompass.yml`, after the usual `git pull`); every other step carries `if: github.event_name != 'repository_dispatch'` and is skipped. Before 2026-11-26 a dispatch re-ran the whole job, and since a job stops at its first failed step, `k3s-master01` being powered off failed the k3s node_exporter step and the Class Compass deploy never ran. A site push now depends only on classcompass01 itself being reachable. One-time manual setup (GitHub Actions secrets aren't something Ansible or Terraform manages):
+**Also fires on `repository_dispatch` (added 2026-08-03).** Class-Compass is a separate repo with no deploy automation of its own — a push there just sits on GitHub until something tells `classcompass01` to `git pull`. Its `.github/workflows/build-image.yml` builds the image, pushes it to ghcr.io, then fires a `repository_dispatch` (`event_type: classcompass-deploy`, `client_payload.image_tag: <sha>`) into this repo on every push to its `master` (see "Image built in CI" above), which lands here and runs **only the two classcompass01 steps** (`bootstrap_docker.yml` + `deploy_classcompass.yml`, after the usual `git pull`); every other step carries `if: github.event_name != 'repository_dispatch'` and is skipped. Before 2026-11-26 a dispatch re-ran the whole job, and since a job stops at its first failed step, `k3s-master01` being powered off failed the k3s node_exporter step and the Class Compass deploy never ran. A site push now depends only on classcompass01 itself being reachable. One-time manual setup (GitHub Actions secrets aren't something Ansible or Terraform manages):
 
 1. Generate a token scoped to **this repo only** — a fine-grained PAT (Settings → Developer settings → Fine-grained tokens) with access restricted to `kyledupont/Homelab` and repository permission **Contents: Read and write** (that's what `repository_dispatch` needs) is tighter than a classic `repo`-scoped token and worth the extra couple clicks.
 2. Add it as a secret named `HOMELAB_DISPATCH_TOKEN` on the **Class-Compass** repo (Settings → Secrets and variables → Actions) — not here. Whoever holds this token can trigger a Homelab deploy, so treat it like any other deploy credential.

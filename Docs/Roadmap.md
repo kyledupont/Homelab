@@ -12,7 +12,7 @@ move its details into the topical doc (Architecture, Storage, Network, Ansible, 
 | automation01 | 8 GB | 2.5 GB | n8n, uptime-kuma, grafana, pi-hole, etc. No swap |
 | truenas01 | 8 GB | not measured | ZFS ARC uses spare RAM by design |
 | plex01 | 4 GB | 1.2 GB | Plex + Jellyfin eval |
-| classcompass01 | 2 GB | 0.9 GB | `next build` needs about 1.5–2.5 GB, so builds can be OOM-killed |
+| classcompass01 | 2 GB | 0.9 GB | `next build` needs about 1.5–2.5 GB, so builds can be OOM-killed. Fixed by building in CI; the app itself uses ~110 MB |
 | **Total** | **22 GB of 32 GB** | | Proxmox host itself not yet measured (no SSH key on the host) |
 
 ### Backups
@@ -35,7 +35,7 @@ or corruption.
 - [ ] Check first: Proxmox, Datacenter → Backup, for any existing jobs
 
 ### 2. RAM
-- [ ] classcompass01: 2 GB → 4 GB, or build the image in CI (GHCR) and keep 2 GB
+- [x] classcompass01: build the image in CI (GHCR) and keep 2 GB (chosen over 4 GB; see Docs/Ansible.md "Image built in CI")
 - [ ] 2 GB swapfile on every Docker VM via Ansible
 - [ ] Measure the Proxmox host (`free -m`, `qm list`, `dmidecode -t 16 -t 17`, ARC stats) before buying RAM.
       Planned total after changes is about 28 GB of 32. Revisit when Immich lands.
@@ -71,7 +71,7 @@ wired into CI. Order of operations, and who does what:
 | 1 | Pull the Proxmox numbers (`free -m; qm list; dmidecode -t 17`) | Kyle |
 | 2 | TrueNAS: dataset `tank/backups`, NFS share limited to 192.168.1.10; snapshot tasks | Kyle (UI) |
 | 3 | Proxmox: add NFS storage + nightly backup job, test one restore | Kyle (UI), Claude can walk through it |
-| 4 | `terraform apply` → classcompass01 to 4 GB (VM restart) and new agents01 | Kyle runs, Claude reviews plan output |
+| 4 | `terraform apply` → new agents01 (classcompass01 stays at 2 GB once the CI image build is merged and deployed; if it was already raised to 4 GB, this sets it back, VM restart) | Kyle runs, Claude reviews plan output |
 | 5 | `ansible-playbook playbooks/configure_swap.yml` | automation01 |
 | 6 | Tailscale: paste `Docs/tailscale-acl.hujson`, create two tagged single-use auth keys (`tag:agent`, `tag:homelab`) | Kyle (admin console) |
 | 7 | Discord: create app + bot, enable Message Content + Server Members intents, invite with scopes `bot applications.commands`, permissions `309237763136`; note your user ID and a private channel ID | Kyle |

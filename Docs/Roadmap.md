@@ -87,3 +87,11 @@ wired into CI. Order of operations, and who does what:
   the systemd unit exits with status 75 ("host gateway already serves profile"). Fix: kill the stray process,
   then `systemctl restart hermes-gateway`.
 - herdr-core `hc` 0.1.23 installed for `kyle`. Tailscale: agents01 = `tag:agent`, Tailscale SSH on.
+- Claude Code 2.1.334 installed for `kyle` on agents01 (native installer, `~/.local/bin/claude`). Signed in with Kyle's
+  Claude Pro account, so it runs on the subscription, not API credits. Driven from Herdr (desktop: `herdr-app` on the
+  Windows workstation, SSH alias `agents01` in `~/.ssh/config`; phone: Herdr app over Tailscale).
+- Gotcha: Claude Code's installer failed with "CPU is missing SSE4.2". Proxmox's default vCPU type (`qemu64`) hides
+  it. Fixed by `cpu.type = "host"` in `agents01.tf` (the apply restarts the VM).
+- Hermes is parked: the service runs, but replies fail until the Anthropic API account has credits (Pro limits don't
+  apply to API keys).
+- Homepage: Plex, Prometheus and GitHub icons broke when dashboard-icons stopped serving them; switched to `sh-` (selfh.st) icons.

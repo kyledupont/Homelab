@@ -129,7 +129,9 @@
     color: var(--teal); font-weight: 510; font-family: 'JetBrains Mono', monospace;
   }
   .proxmox-box .bastion { margin-top: 0; }
-  .managed-hosts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  .managed-hosts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+  .ops-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1rem; }
+  @media (max-width: 760px) { .managed-hosts, .ops-strip { grid-template-columns: 1fr; } }
   .managed-hosts .card { display: flex; flex-direction: column; }
   .managed-hosts .edge-label {
     font-size: 0.66rem; color: var(--fog); background: var(--void);
@@ -201,7 +203,7 @@
       <header class="page-head">
         <span class="eyebrow">Kyle's Homelab — system map</span>
         <h1>Where everything lives, and what talks to what</h1>
-        <p>Six machines, one of which quietly became the control point for all the others. This traces every real connection built so far — what runs where, what SSHes into what, and with which key. Kept current as the lab evolves; see the <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">repo</a> for the full write-up behind every decision.</p>
+        <p>One Proxmox box running five VMs, one of which quietly became the control point for all the others. This traces every real connection built so far — what runs where, what SSHes into what, and with which key. Kept current as the lab evolves; see the <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">repo</a> for the full write-up behind every decision.</p>
       </header>
     </div>
   </div>
@@ -214,6 +216,8 @@
         <li>The repo, edited locally</li>
         <li><b>Terraform</b> runs here directly (Go binary, native Windows build)</li>
         <li>Claude Code runs here</li>
+        <li><b>Herdr</b> desktop app — drives agent sessions on agents01 over SSH</li>
+        <li>On the <b>Tailscale</b> tailnet, so all of this works away from home too</li>
       </ul>
     </div>
     <div class="card">
@@ -262,7 +266,7 @@
         </div>
         <div class="role"><span class="n">Ansible control node</span><span class="t">holds <code>ansible_ed25519</code>, SSHes out to manage other hosts</span></div>
         <div class="role"><span class="n">GitHub Actions runner</span><span class="t">systemd service, polls GitHub, executes jobs locally</span></div>
-        <div class="role"><span class="n">kubectl control point</span><span class="t">holds the K3s kubeconfig, talks to the cluster's API</span></div>
+        <div class="role"><span class="n">Tailscale subnet router</span><span class="t"><code>tag:homelab</code>, advertises <code>192.168.1.0/24</code> to the tailnet</span></div>
       </div>
     </div>
 
@@ -276,16 +280,33 @@
         <ul><li>Plex, Jellyfin (eval), Portainer Agent, node-exporter</li><li>Managed via <code>deploy_plex.yml</code></li></ul>
       </div>
       <div class="card">
-        <span class="edge-label">SSH bootstrap + kubectl :6443 ongoing</span>
-        <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 10L4 4M10 10l6-6M10 10l0 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/><circle cx="4" cy="4" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="16" cy="4" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="18" r="1.6" stroke="currentColor" stroke-width="1.3"/></svg></span>k3s-master01</div>
-        <div class="card-sub"><code>192.168.1.60</code></div>
-        <ul><li>Single-node K3s cluster</li><li>node_exporter (native systemd — no Docker here)</li></ul>
+        <span class="edge-label">SSH, ansible key — CI deploys</span>
+        <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15" stroke="currentColor" stroke-width="1.3"/></svg></span>classcompass01</div>
+        <div class="card-sub"><code>192.168.1.21</code></div>
+        <ul><li>classcompass.io (Next.js) — public via Cloudflare Tunnel, no open ports</li><li>Kept off automation01 so the public site can't widen its attack surface</li></ul>
+      </div>
+      <div class="card">
+        <span class="edge-label">SSH, ansible key + Tailscale SSH</span>
+        <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="6" width="12" height="10" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v3M7.5 11h.01M12.5 11h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>agents01</div>
+        <div class="card-sub"><code>192.168.1.22</code> · <code>tag:agent</code></div>
+        <ul><li><b>herdr-core</b> — keeps Claude Code / agent sessions alive; driven from the Herdr desktop + phone apps</li><li><b>Hermes Agent</b> (Nous Research) — Discord-controlled, non-sudo service user; parked until API credits are added</li><li>Isolated from automation01 on purpose: an agent that runs commands doesn't share a box with the Ansible keys</li></ul>
       </div>
       <div class="card dashed">
         <span class="edge-label">NFS only — not managed</span>
         <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="10" cy="4.5" rx="7" ry="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M3 4.5v5.5c0 1.2 3.1 2.2 7 2.2s7-1 7-2.2V4.5" stroke="currentColor" stroke-width="1.3"/><path d="M3 10v5.5c0 1.2 3.1 2.2 7 2.2s7-1 7-2.2V10" stroke="currentColor" stroke-width="1.3"/></svg></span>truenas01</div>
         <div class="card-sub"><code>192.168.1.40</code></div>
-        <ul><li>ZFS storage, NFS/SMB exports</li><li>Driven by its own web UI, deliberately</li></ul>
+        <ul><li>ZFS mirror, NFS/SMB exports, daily recursive snapshots (2-week retention)</li><li>Receives Proxmox's nightly VM backups on <code>tank/backups</code></li><li>Driven by its own web UI, deliberately</li></ul>
+      </div>
+    </div>
+
+    <div class="ops-strip">
+      <div class="card">
+        <div class="card-name card-name-row" style="font-size:1rem;">Backups</div>
+        <ul><li>Proxmox job <code>nightly-truenas</code>, 02:00 — every VM except truenas01, snapshot mode, zstd</li><li>Keeps 7 daily + 4 weekly; lands on truenas01 over NFS</li></ul>
+      </div>
+      <div class="card">
+        <div class="card-name card-name-row" style="font-size:1rem;">Remote access — Tailscale</div>
+        <ul><li>Tagged machine identities (<code>tag:homelab</code>, <code>tag:agent</code>), ACLs as code</li><li>Tagged hosts get no outbound grants; only Kyle's devices can reach in</li></ul>
       </div>
     </div>
   </div>
@@ -315,7 +336,7 @@
   <p class="closing">The pattern underneath all of this: <b>one machine holds the keys and the tools, everything else just gets reached out to.</b> The Windows workstation is the exception — Terraform is a native Windows binary, so it's the one tool that talks to Proxmox directly instead of routing through automation01.</p>
 
   <footer>
-    Generated as part of <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Kyle's Homelab</a> — see <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Kubernetes.md" target="_blank" rel="noopener">Docs/Kubernetes.md</a>, <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Ansible.md" target="_blank" rel="noopener">Docs/Ansible.md</a>, and <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Terraform.md" target="_blank" rel="noopener">Docs/Terraform.md</a> for the reasoning behind each piece.
+    Generated as part of <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Kyle's Homelab</a> — see <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Roadmap.md" target="_blank" rel="noopener">Docs/Roadmap.md</a>,<a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Ansible.md" target="_blank" rel="noopener">Docs/Ansible.md</a>, and <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Terraform.md" target="_blank" rel="noopener">Docs/Terraform.md</a> for the reasoning behind each piece.
   </footer>
 
 </div>

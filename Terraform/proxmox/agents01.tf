@@ -21,6 +21,9 @@ resource "proxmox_virtual_environment_vm" "agents01" {
 
   cpu {
     cores = 2
+    # "host" passes the real CPU features through (kvm64 default hides SSE4.2, which
+    # Claude Code's Bun runtime requires; install fails with "missing SSE4.2").
+    type  = "host"
   }
 
   memory {

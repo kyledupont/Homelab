@@ -13,7 +13,7 @@ move its details into the topical doc (Architecture, Storage, Network, Ansible, 
 | truenas01 | 8 GB | not measured | ZFS ARC uses spare RAM by design |
 | plex01 | 4 GB | 1.2 GB | Plex + Jellyfin eval |
 | classcompass01 | 2 GB | 0.9 GB | `next build` needs about 1.5–2.5 GB, so builds can be OOM-killed |
-| **Total** | **22 GB of 32 GB** | | Proxmox host itself not yet measured (no SSH key on the host) |
+| **Total** | **22 GB of 32 GB** (now 28 GB with agents01 + classcompass01 at 4 GB) | | Host after changes: 31 GB usable, 25 GB used, 6 GB available, 2.9 GB of host swap in use, i9-9900K x16 |
 
 ### Backups
 
@@ -27,8 +27,8 @@ or corruption.
 
 ### 1. Backups
 - [x] TrueNAS: create dataset `tank/backups`, export via NFS to the Proxmox host only (maproot root, 2026-12-01)
-- [ ] Proxmox: add it as storage (content: VZDump backup files)
-- [ ] Proxmox: nightly backup job for automation01, plex01, classcompass01 (and agents01). Snapshot mode, zstd, keep 7 daily / 4 weekly. truenas01 is excluded, since a NAS can't usefully back itself up
+- [x] Proxmox: storage `truenas-backups` (NFS 192.168.1.40:/mnt/tank/backups, content: backup)
+- [x] Proxmox: job `nightly-truenas`, 02:00, VMs 100,101,102,103, snapshot mode, zstd, keep 7 daily / 4 weekly. truenas01 excluded. Test backup of classcompass01 OK (6.8 GB, 2026-12-01)
 - [x] TrueNAS: one daily recursive snapshot task on `tank` (00:00, keep 2 weeks), covering postgres, backups, media, Documents
 - [ ] Test one restore end to end
 - [ ] Later: offsite copy of Postgres and VM backups (e.g. Backblaze B2 via TrueNAS Cloud Sync)

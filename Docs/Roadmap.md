@@ -1,0 +1,62 @@
+# Roadmap: December 2026 build phase
+
+Approved 2026-12-01. These are **planned** changes; nothing below is deployed yet. As each piece lands,
+move its details into the topical doc (Architecture, Storage, Network, Ansible, Terraform) and check it off here.
+
+## Findings from the 2026-12-01 audit
+
+### RAM (allocated vs used)
+
+| Guest | Allocated | Used (excl. cache) | Notes |
+|---|---|---|---|
+| automation01 | 8 GB | 2.5 GB | n8n, uptime-kuma, grafana, pi-hole, etc. No swap |
+| truenas01 | 8 GB | not measured | ZFS ARC uses spare RAM by design |
+| plex01 | 4 GB | 1.2 GB | Plex + Jellyfin eval |
+| classcompass01 | 2 GB | 0.9 GB | `next build` needs about 1.5–2.5 GB, so builds can be OOM-killed |
+| **Total** | **22 GB of 32 GB** | | Proxmox host itself not yet measured (no SSH key on the host) |
+
+### Backups
+
+Docs/Storage.md says backups are "not yet implemented", and the audit confirmed that. No VM had a backup cron
+or timer. Only automation01's Postgres (`tank/postgres`) and plex01's media (`tank/media`) live on TrueNAS.
+Everything in local Docker volumes was unprotected: n8n data, Portainer, Uptime Kuma, Grafana, Prometheus,
+Pi-hole, Plex and Jellyfin config. The `tank` mirror guards against a dead disk, not against deletion
+or corruption.
+
+## Planned work
+
+### 1. Backups
+- [ ] TrueNAS: create dataset `tank/backups`, export via NFS to the Proxmox host only
+- [ ] Proxmox: add it as storage (content: VZDump backup files)
+- [ ] Proxmox: nightly backup job for automation01, plex01, classcompass01 (and agents01). Snapshot mode, zstd, keep 7 daily / 4 weekly. truenas01 is excluded, since a NAS can't usefully back itself up
+- [ ] TrueNAS: periodic snapshot tasks on `tank/postgres`, `tank/backups` (and `tank/media` if wanted)
+- [ ] Test one restore end to end
+- [ ] Later: offsite copy of Postgres and VM backups (e.g. Backblaze B2 via TrueNAS Cloud Sync)
+- [ ] Check first: Proxmox, Datacenter → Backup, for any existing jobs
+
+### 2. RAM
+- [ ] classcompass01: 2 GB → 4 GB, or build the image in CI (GHCR) and keep 2 GB
+- [ ] 2 GB swapfile on every Docker VM via Ansible
+- [ ] Measure the Proxmox host (`free -m`, `qm list`, `dmidecode -t 16 -t 17`, ARC stats) before buying RAM.
+      Planned total after changes is about 28 GB of 32. Revisit when Immich lands.
+
+### 3. agents01: Hermes Agent + Herdr
+- New VM `agents01` (2 vCPU / 4 GB / 40 GB), Terraform clone of template 9000, same pattern as classcompass01
+- Kept separate from automation01 on purpose: an agent that can run shell commands must not share a host
+  with the Ansible runner, the vault password, or the Docker socket (least privilege)
+- **Hermes Agent** (Nous Research, MIT): installed by Ansible role as a non-sudo `hermes` user; gateway as a
+  systemd service; Discord bot limited to one private channel and Kyle's Discord user ID
+- **Herdr** (herdr.dev, Apache-2.0): `herdr-core` (`hc`) on agents01 keeps agent terminals alive. The desktop
+  and mobile apps connect over SSH, with no Herdr account or relay. Run Hermes / Claude Code sessions under it
+- Secrets in `Ansible/host_vars/agents01/vault.yml`: Discord bot token, LLM API key, allowed user IDs,
+  Tailscale auth key. Set a spend cap at the LLM provider
+- Control paths: Discord → Hermes gateway; desktop/phone → Herdr over Tailscale SSH
+
+### 4. Remote access: Tailscale
+Chosen over Twingate: free personal tier, headless auth keys, ACLs as code, and Herdr's mobile app
+discovers Tailscale devices directly.
+- [ ] ACL: tag owners for `tag:homelab`, `tag:agent`
+- [ ] Subnet router on automation01 advertising `192.168.1.0/24`, approved in the admin console
+- [ ] Per-host Tailscale on agents01 as `tag:agent`, with Tailscale SSH allowed only from Kyle's user
+- [ ] Auth key: tagged, single-use, stored in vault
+- [ ] Phone + desktop logged into the tailnet

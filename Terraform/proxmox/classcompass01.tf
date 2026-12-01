@@ -25,7 +25,7 @@ resource "proxmox_virtual_environment_vm" "classcompass01" {
   }
 
   memory {
-    dedicated = 2048
+    dedicated = 4096 # raised from 2048 2026-12-01: `next build` OOM-killed at 2 GB
   }
 
   disk {

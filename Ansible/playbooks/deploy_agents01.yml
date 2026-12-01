@@ -1,0 +1,112 @@
+---
+# Sets up agents01: Tailscale (tagged identity + Tailscale SSH), Hermes Agent
+# (Nous Research) with its Discord gateway as a boot-time service, and
+# herdr-core for the Herdr desktop/phone apps. Not wired into CI; run by hand
+# from automation01 after the VM exists and vault.yml is created:
+#   ansible-playbook playbooks/deploy_agents01.yml --vault-password-file .vault_pass
+#
+# Security shape:
+# - Hermes runs as its own non-sudo user, so a tricked agent can't become root.
+# - Discord: allowlist of user + channel IDs; Hermes denies everyone else by default.
+# - Secrets only in vault.yml -> ~hermes/.hermes/.env (0600).
+- name: Configure agents01
+  hosts: agents01
+  become: true
+
+  tasks:
+    # ---------- Tailscale ----------
+    - name: Install Tailscale (official script, adds their apt repo)
+      ansible.builtin.shell: curl -fsSL https://tailscale.com/install.sh | sh
+      args:
+        creates: /usr/bin/tailscale
+
+    - name: Check whether this node is already logged in
+      ansible.builtin.command: tailscale status --json
+      register: ts_status
+      changed_when: false
+      failed_when: false
+
+    - name: Join the tailnet as a tagged device with Tailscale SSH on
+      when: ts_status.rc != 0 or (ts_status.stdout | from_json).BackendState != "Running"
+      ansible.builtin.command: >
+        tailscale up --authkey={{ vault_tailscale_authkey }}
+        --advertise-tags={{ tailscale_tags }} --ssh --hostname=agents01
+      no_log: true
+
+    # ---------- Hermes Agent ----------
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name: [git, curl]
+        state: present
+        update_cache: true
+
+    - name: Create the hermes service user (no sudo)
+      ansible.builtin.user:
+        name: "{{ hermes_user }}"
+        shell: /bin/bash
+        create_home: true
+
+    - name: Install Hermes Agent as the hermes user (unattended)
+      become_user: "{{ hermes_user }}"
+      ansible.builtin.shell: >
+        curl -fsSL https://hermes-agent.nousresearch.com/install.sh
+        | bash -s -- --non-interactive --skip-browser --skip-computer-use
+      args:
+        creates: "/home/{{ hermes_user }}/.local/bin/hermes"
+
+    - name: Write Hermes secrets (.env)
+      ansible.builtin.template:
+        src: ../templates/hermes.env.j2
+        dest: "/home/{{ hermes_user }}/.hermes/.env"
+        owner: "{{ hermes_user }}"
+        group: "{{ hermes_user }}"
+        mode: "0600"
+      notify: Restart hermes-gateway
+
+    # Our own system unit (User=hermes) rather than `hermes gateway install`:
+    # starts at boot without a login session, and stays Ansible-managed.
+    - name: Install hermes-gateway systemd unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/hermes-gateway.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Hermes Agent messaging gateway (Discord)
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          User={{ hermes_user }}
+          WorkingDirectory=/home/{{ hermes_user }}
+          Environment=HOME=/home/{{ hermes_user }}
+          ExecStart=/home/{{ hermes_user }}/.local/bin/hermes gateway
+          Restart=on-failure
+          RestartSec=10
+          NoNewPrivileges=true
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart hermes-gateway
+
+    - name: Enable and start hermes-gateway
+      ansible.builtin.systemd:
+        name: hermes-gateway
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    # ---------- herdr-core ----------
+    # Installed for kyle: the Herdr apps SSH in as kyle (via Tailscale SSH).
+    # Start Hermes in a Herdr pane with: hc run --bg --name hermes sudo -iu hermes hermes
+    - name: Install herdr-core (hc) for kyle
+      become_user: kyle
+      ansible.builtin.shell: curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+      args:
+        creates: /home/kyle/.local/bin/hc
+
+  handlers:
+    - name: Restart hermes-gateway
+      ansible.builtin.systemd:
+        name: hermes-gateway
+        state: restarted
+        daemon_reload: true

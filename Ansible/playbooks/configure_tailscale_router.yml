@@ -1,0 +1,40 @@
+---
+# Makes automation01 a Tailscale subnet router: one Tailscale install that
+# forwards traffic for the whole LAN (192.168.1.0/24), so phone/laptop can reach
+# every homelab UI without installing Tailscale on each VM. The route must be
+# approved once in the Tailscale admin console (Machines -> automation01 ->
+# Edit route settings). Not wired into CI; run by hand:
+#   ansible-playbook playbooks/configure_tailscale_router.yml --vault-password-file .vault_pass
+# Needs vault_tailscale_router_authkey in host_vars/automation01/vault.yml.
+- name: Tailscale subnet router on automation01
+  hosts: automation01
+  become: true
+  vars:
+    lan_cidr: 192.168.1.0/24
+
+  tasks:
+    - name: Install Tailscale
+      ansible.builtin.shell: curl -fsSL https://tailscale.com/install.sh | sh
+      args:
+        creates: /usr/bin/tailscale
+
+    - name: Enable IP forwarding (required to route for other machines)
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: "1"
+        sysctl_file: /etc/sysctl.d/99-tailscale.conf
+      loop: [net.ipv4.ip_forward, net.ipv6.conf.all.forwarding]
+
+    - name: Check login state
+      ansible.builtin.command: tailscale status --json
+      register: ts_status
+      changed_when: false
+      failed_when: false
+
+    - name: Join tailnet and advertise the LAN
+      when: ts_status.rc != 0 or (ts_status.stdout | from_json).BackendState != "Running"
+      ansible.builtin.command: >
+        tailscale up --authkey={{ vault_tailscale_router_authkey }}
+        --advertise-tags=tag:homelab --advertise-routes={{ lan_cidr }}
+        --hostname=automation01
+      no_log: true

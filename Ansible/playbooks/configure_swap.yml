@@ -1,0 +1,50 @@
+---
+# Adds a swapfile to every Docker host. None had swap before 2026-12-01, so any
+# memory spike (e.g. classcompass01's `next build`) got a process OOM-killed
+# instead of briefly slowing down. Swap is disk used as overflow RAM: slow, but
+# it turns a crash into a slowdown. Not wired into CI; run by hand:
+#   ansible-playbook playbooks/configure_swap.yml
+- name: Ensure a swapfile exists
+  hosts: docker_hosts:agent_hosts
+  become: true
+  vars:
+    swapfile_path: /swapfile
+    swapfile_size_mb: 2048
+    # Only swap when RAM is nearly full, instead of eagerly (default 60).
+    swappiness: 10
+
+  tasks:
+    - name: Check for an existing swapfile
+      ansible.builtin.stat:
+        path: "{{ swapfile_path }}"
+      register: swapfile
+
+    - name: Create, format and enable the swapfile
+      when: not swapfile.stat.exists
+      block:
+        - name: Allocate the file
+          ansible.builtin.command: "fallocate -l {{ swapfile_size_mb }}M {{ swapfile_path }}"
+          args:
+            creates: "{{ swapfile_path }}"
+
+        - name: Restrict permissions (swap can hold secrets from RAM)
+          ansible.builtin.file:
+            path: "{{ swapfile_path }}"
+            mode: "0600"
+
+        - name: Format as swap
+          ansible.builtin.command: "mkswap {{ swapfile_path }}"
+
+        - name: Turn it on
+          ansible.builtin.command: "swapon {{ swapfile_path }}"
+
+    - name: Persist across reboots
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: "{{ swapfile_path }} none swap sw 0 0"
+
+    - name: Set swappiness
+      ansible.posix.sysctl:
+        name: vm.swappiness
+        value: "{{ swappiness }}"
+        sysctl_file: /etc/sysctl.d/99-swappiness.conf

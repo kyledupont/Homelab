@@ -1,0 +1,19 @@
+// Paste into Tailscale admin console -> Access controls. Replace YOUR_LOGIN.
+{
+  "tagOwners": {
+    "tag:homelab": ["autogroup:admin"],
+    "tag:agent":   ["autogroup:admin"],
+  },
+  "autoApprovers": {
+    "routes": { "192.168.1.0/24": ["tag:homelab"] },
+  },
+  "acls": [
+    // Kyle's own devices can reach everything.
+    {"action": "accept", "src": ["YOUR_LOGIN"], "dst": ["*:*"]},
+    // The agent can reach nothing on the tailnet by default (least privilege).
+  ],
+  "ssh": [
+    // Herdr's phone/desktop apps SSH to agents01 as kyle, no keys needed.
+    {"action": "accept", "src": ["YOUR_LOGIN"], "dst": ["tag:agent"], "users": ["kyle"]},
+  ],
+}

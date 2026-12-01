@@ -60,3 +60,22 @@ discovers Tailscale devices directly.
 - [ ] Per-host Tailscale on agents01 as `tag:agent`, with Tailscale SSH allowed only from Kyle's user
 - [ ] Auth key: tagged, single-use, stored in vault
 - [ ] Phone + desktop logged into the tailnet
+
+## Build status (2026-12-01)
+
+Code is written (PR `feat/dec-roadmap-build`). None of it runs automatically: the new playbooks aren't
+wired into CI. Order of operations, and who does what:
+
+| # | Step | Who |
+|---|---|---|
+| 1 | Pull the Proxmox numbers (`free -m; qm list; dmidecode -t 17`) | Kyle |
+| 2 | TrueNAS: dataset `tank/backups`, NFS share limited to 192.168.1.10; snapshot tasks | Kyle (UI) |
+| 3 | Proxmox: add NFS storage + nightly backup job, test one restore | Kyle (UI), Claude can walk through it |
+| 4 | `terraform apply` → classcompass01 to 4 GB (VM restart) and new agents01 | Kyle runs, Claude reviews plan output |
+| 5 | `ansible-playbook playbooks/configure_swap.yml` | automation01 |
+| 6 | Tailscale: paste `Docs/tailscale-acl.hujson`, create two tagged single-use auth keys (`tag:agent`, `tag:homelab`) | Kyle (admin console) |
+| 7 | Discord: create app + bot, enable Message Content + Server Members intents, invite with scopes `bot applications.commands`, permissions `309237763136`; note your user ID and a private channel ID | Kyle |
+| 8 | LLM key with a spend cap (OpenRouter or Anthropic) | Kyle |
+| 9 | Create `host_vars/agents01/vault.yml` and add `vault_tailscale_router_authkey` to automation01's vault | Kyle on automation01 |
+| 10 | Run `configure_tailscale_router.yml`, approve the route; run `deploy_agents01.yml` | automation01 |
+| 11 | Install Herdr on desktop + phone, add `kyle@agents01` | Kyle |

@@ -1,0 +1,17 @@
+---
+# Non-secret settings for agents01. Secrets live in vault.yml next to this file
+# (ansible-vault encrypted, create it on automation01 with:
+#   ansible-vault create host_vars/agents01/vault.yml --vault-password-file .vault_pass)
+# containing:
+#   vault_hermes_discord_bot_token: "..."
+#   vault_hermes_llm_api_key: "..."        # key for hermes_llm_key_var below
+#   vault_tailscale_authkey: "tskey-auth-..."  # tagged, single-use
+
+hermes_user: hermes
+hermes_llm_key_var: OPENROUTER_API_KEY   # or ANTHROPIC_API_KEY
+# Not secret, but personal: only these Discord IDs can drive the agent.
+hermes_discord_allowed_users: ""         # Kyle's Discord user ID
+hermes_discord_allowed_channels: ""      # the private #agent channel ID
+hermes_discord_home_channel: ""          # same channel, for proactive messages
+
+tailscale_tags: "tag:agent"

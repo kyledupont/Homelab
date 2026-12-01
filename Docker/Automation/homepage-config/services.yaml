@@ -34,13 +34,13 @@
     - Prometheus:
         href: http://192.168.1.20:9090
         description: Metrics
-        icon: prometheus.png
+        icon: sh-prometheus.png
 
 - Media:
     - Plex:
         href: http://192.168.1.50:32400/web
         description: Media server
-        icon: plex.png
+        icon: sh-plex.png
     - Jellyfin:
         href: http://192.168.1.50:8096
         description: Media server (testing alongside Plex)

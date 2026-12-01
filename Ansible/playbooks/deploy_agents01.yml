@@ -36,7 +36,8 @@
     # ---------- Hermes Agent ----------
     - name: Install prerequisites
       ansible.builtin.apt:
-        name: [git, curl]
+        name: [git, curl, acl, libatomic1]
+        lock_timeout: 900   # fresh VMs: cloud-init/unattended-upgrades hold the apt lock for a while
         state: present
         update_cache: true
 

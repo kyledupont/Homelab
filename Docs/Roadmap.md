@@ -26,13 +26,13 @@ or corruption.
 ## Planned work
 
 ### 1. Backups
-- [ ] TrueNAS: create dataset `tank/backups`, export via NFS to the Proxmox host only
+- [x] TrueNAS: create dataset `tank/backups`, export via NFS to the Proxmox host only (maproot root, 2026-12-01)
 - [ ] Proxmox: add it as storage (content: VZDump backup files)
 - [ ] Proxmox: nightly backup job for automation01, plex01, classcompass01 (and agents01). Snapshot mode, zstd, keep 7 daily / 4 weekly. truenas01 is excluded, since a NAS can't usefully back itself up
-- [ ] TrueNAS: periodic snapshot tasks on `tank/postgres`, `tank/backups` (and `tank/media` if wanted)
+- [x] TrueNAS: one daily recursive snapshot task on `tank` (00:00, keep 2 weeks), covering postgres, backups, media, Documents
 - [ ] Test one restore end to end
 - [ ] Later: offsite copy of Postgres and VM backups (e.g. Backblaze B2 via TrueNAS Cloud Sync)
-- [ ] Check first: Proxmox, Datacenter → Backup, for any existing jobs
+- [x] Checked: TrueNAS had no snapshot tasks; Proxmox has no NFS backup storage (only `local`)
 
 ### 2. RAM
 - [ ] classcompass01: 2 GB → 4 GB, or build the image in CI (GHCR) and keep 2 GB

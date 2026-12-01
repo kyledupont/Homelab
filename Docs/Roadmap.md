@@ -55,10 +55,10 @@ or corruption.
 ### 4. Remote access: Tailscale
 Chosen over Twingate: free personal tier, headless auth keys, ACLs as code, and Herdr's mobile app
 discovers Tailscale devices directly.
-- [ ] ACL: tag owners for `tag:homelab`, `tag:agent`
-- [ ] Subnet router on automation01 advertising `192.168.1.0/24`, approved in the admin console
-- [ ] Per-host Tailscale on agents01 as `tag:agent`, with Tailscale SSH allowed only from Kyle's user
-- [ ] Auth key: tagged, single-use, stored in vault
+- [x] ACL: tag owners for `tag:homelab`, `tag:agent`
+- [x] Subnet router on automation01 advertising `192.168.1.0/24`, approved in the admin console
+- [x] Per-host Tailscale on agents01 as `tag:agent`, with Tailscale SSH allowed only from Kyle's user
+- [x] Auth keys: tagged, single-use, 1-day expiry, used once by hand (not stored)
 - [ ] Phone + desktop logged into the tailnet
 
 ## Build status (2026-12-01)

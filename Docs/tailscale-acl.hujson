@@ -1,19 +1,25 @@
-// Paste into Tailscale admin console -> Access controls. Replace YOUR_LOGIN.
+// Live tailnet policy as applied 2026-12-01 (Tailscale admin console -> Access controls).
+// Keep this file in sync if you edit the policy in the console.
 {
+  // Tags are machine identities, owned by tailnet admins (like service accounts).
   "tagOwners": {
-    "tag:homelab": ["autogroup:admin"],
-    "tag:agent":   ["autogroup:admin"],
+    "tag:homelab": ["autogroup:admin"], // automation01, the subnet router
+    "tag:agent":   ["autogroup:admin"], // agents01
   },
+  // automation01's advertised LAN route is approved without a manual click.
   "autoApprovers": {
     "routes": { "192.168.1.0/24": ["tag:homelab"] },
   },
-  "acls": [
-    // Kyle's own devices can reach everything.
-    {"action": "accept", "src": ["YOUR_LOGIN"], "dst": ["*:*"]},
-    // The agent can reach nothing on the tailnet by default (least privilege).
+  // Kyle's own devices can reach everything (tailnet + LAN via the subnet router).
+  // Tagged machines get no grant, so the agent cannot start connections to anything
+  // on the tailnet (least privilege); it can only answer.
+  "grants": [
+    {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
   ],
   "ssh": [
-    // Herdr's phone/desktop apps SSH to agents01 as kyle, no keys needed.
-    {"action": "accept", "src": ["YOUR_LOGIN"], "dst": ["tag:agent"], "users": ["kyle"]},
+    // Default: your own devices, with a re-auth check.
+    {"action": "check",  "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["autogroup:nonroot", "root"]},
+    // Herdr's desktop/phone apps SSH to agents01 as kyle, no SSH keys needed.
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:agent"], "users": ["kyle"]},
   ],
 }

@@ -133,7 +133,7 @@ resource "proxmox_virtual_environment_vm" "plex01" {
 
   startup {
     down_delay = -1
-    order      = 3
+    order      = 4 # was 3; moved behind classcompass01 2026-12-01
     up_delay   = -1
   }
 

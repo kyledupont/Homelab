@@ -10,6 +10,13 @@ resource "proxmox_virtual_environment_vm" "agents01" {
   node_name = var.proxmox_node_name
   tags      = ["terraform-managed", "agents"]
 
+  # Boot order (2026-12-01): truenas01 (1) -> automation01 (2) -> classcompass01 (3)
+  # -> plex01 (4) -> agents01 (5). Agents are lowest priority: nothing depends on them.
+  on_boot = true
+  startup {
+    order = 5
+  }
+
   clone {
     vm_id = var.template_vm_id
     full  = true

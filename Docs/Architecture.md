@@ -89,8 +89,8 @@ What happens if Proxmox is rebooted or fully power-cycled:
 | Layer | Mechanism |
 |---|---|
 | Physical power-on | BIOS "Restore on AC Power Loss" — must be verified in firmware, outside Proxmox's control |
-| VM autostart | `onboot=1` set on `101`, `200`, `102` <!-- TODO(Kyle): confirm onboot/startup order for classcompass01 (103) and agents01 (100) --> |
-| Boot order | `truenas01` (order=1, 60s delay) → `automation01` (order=2) → `plex01` (order=3), so TrueNAS's NFS export is ready before `plex01` tries to mount it |
+| VM autostart | `onboot=1` on every VM: `200`, `101`, `103`, `102`, `100` (set in Terraform for all but truenas01) |
+| Boot order | `truenas01` (order=1, 60s delay) → `automation01` (order=2) → `classcompass01` (order=3) → `plex01` (order=4) → `agents01` (order=5). TrueNAS first so its NFS exports are ready; classcompass01 right after automation01 because it's the public site and depends on a service there; agents01 last since nothing depends on it. Changed 2026-12-01 |
 | plex01's NFS mount | `/etc/fstab` uses `_netdev,nofail` — waits for networking before mounting, and won't hang/fail the boot if TrueNAS isn't up in time |
 | Docker containers | Every service across both Docker hosts uses `restart: unless-stopped`; Docker daemon itself starts on boot by default, so containers recover automatically once their VM is up |
 | TrueNAS NFS/SMB services | Configured with "Start on Boot" enabled in TrueNAS Services |

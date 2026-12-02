@@ -11,6 +11,14 @@ resource "proxmox_virtual_environment_vm" "classcompass01" {
   node_name = var.proxmox_node_name
   tags      = ["terraform-managed", "classcompass"]
 
+  # Boot order (2026-12-01): truenas01 (1) -> automation01 (2) -> classcompass01 (3)
+  # -> plex01 (4) -> agents01 (5). Class Compass is public-facing, so it comes up first after
+  # automation01 (it connects to a shared service there, so it can't go earlier).
+  on_boot = true
+  startup {
+    order = 3
+  }
+
   clone {
     vm_id = var.template_vm_id
     full  = true

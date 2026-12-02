@@ -99,3 +99,4 @@ wired into CI. Order of operations, and who does what:
   names are case-sensitive, so sshd logged "Invalid user Kyle" and Tailscale SSH refused it (the policy allows `kyle`).
   The phone's `herdr-mobile` public key is also in `kyle`'s `authorized_keys`, so it can connect via `192.168.1.22`
   (regular sshd) as well as over Tailscale SSH.
+- Claude Code on agents01 has the n8n-mcp and homelab-uptime-kuma MCP servers at user scope (same bearer token as the Windows workstation, `N8N_MCP_AUTH_TOKEN`), so it can read docs and manage workflows on n8n. Checked: n8n API healthy, workflows listed.

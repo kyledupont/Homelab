@@ -3,7 +3,8 @@
 # private) to its own dedicated host rather than automation01 - see
 # Terraform/proxmox/classcompass01.tf for why. Shape mirrors deploy_plex.yml /
 # deploy_postgres.yml: confirm Docker, render .env from Ansible Vault, docker
-# compose up. Two things new here versus those two:
+# compose pull + up (the image is built in CI and pushed to ghcr.io, see
+# Docs/Ansible.md "Image built in CI"). Two things new here versus those two:
 # - The repo itself lives outside this one, so it's cloned/pulled at deploy
 #   time rather than already present via Docker/<service>/docker-compose.yml.
 # - class-compass is a *private* GitHub repo, so this generates a dedicated
@@ -15,6 +16,11 @@
 - name: Deploy class-compass on classcompass01
   hosts: classcompass01
   become: false
+  vars:
+    # Set by deploy-ansible.yml from the dispatch payload (the commit SHA the
+    # image was built from). A manual run with no -e deploys :latest.
+    classcompass_image_tag: latest
+    ghcr_pull_user: kyledupont
 
   tasks:
     - name: Confirm Docker is present (see bootstrap_docker.yml)
@@ -58,11 +64,16 @@
         key: "{{ lookup('ansible.builtin.pipe', 'ssh-keyscan -t ed25519 github.com') }}"
         state: present
 
-    - name: Clone or update the class-compass repo
+    - name: Check the image tag looks like a commit SHA or "latest"
+      ansible.builtin.assert:
+        that: classcompass_image_tag is match('^([0-9a-f]{7,40}|latest)$')
+        fail_msg: "classcompass_image_tag '{{ classcompass_image_tag }}' is not a commit SHA or 'latest'"
+
+    - name: Clone or update the class-compass repo (compose file + data/, same commit as the image)
       ansible.builtin.git:
         repo: git@github.com:kyledupont/Class-Compass.git
         dest: "{{ classcompass_repo_dir }}"
-        version: master
+        version: "{{ 'master' if classcompass_image_tag == 'latest' else classcompass_image_tag }}"
         key_file: ~/.ssh/classcompass_deploy_ed25519
         accept_hostkey: true
       register: git_result
@@ -73,9 +84,39 @@
         dest: "{{ classcompass_repo_dir }}/.env"
         mode: "0600"
 
-    - name: Build and start the class-compass stack via Docker Compose
-      ansible.builtin.command: docker compose up -d --build
+    # The image is a private GHCR package, so the VM logs in with a read-only
+    # token (classic PAT, read:packages only). Docker keeps the login in
+    # ~/.docker/config.json, so this only really matters the first time or
+    # after the token rotates.
+    - name: Log in to GitHub Container Registry (read-only pull token)
+      ansible.builtin.command: >-
+        docker login ghcr.io -u {{ ghcr_pull_user }} --password-stdin
+      args:
+        stdin: "{{ vault_ghcr_pull_token }}"
+      no_log: true
+      changed_when: false
+
+    # The image is built in GitHub Actions (Class-Compass's build-image.yml).
+    # This host only pulls it: no `next build` here, so 2 GB RAM is enough.
+    - name: Pull the class-compass image built in CI
+      ansible.builtin.command: docker compose pull
       args:
         chdir: "{{ classcompass_repo_dir }}"
+      environment:
+        IMAGE_TAG: "{{ classcompass_image_tag }}"
+      changed_when: true
+
+    - name: Start the class-compass stack on the pulled image
+      ansible.builtin.command: docker compose up -d --remove-orphans
+      args:
+        chdir: "{{ classcompass_repo_dir }}"
+      environment:
+        IMAGE_TAG: "{{ classcompass_image_tag }}"
       register: compose_result
-      changed_when: "'Started' in compose_result.stderr or 'Created' in compose_result.stderr or 'Running' in compose_result.stderr"
+      changed_when: "'Started' in compose_result.stderr or 'Created' in compose_result.stderr or 'Recreated' in compose_result.stderr"
+
+    # Old SHA-tagged images pile up otherwise (each is a few hundred MB).
+    - name: Remove images no container uses any more
+      ansible.builtin.command: docker image prune -af --filter "until=168h"
+      register: prune_result
+      changed_when: "'Total reclaimed space: 0B' not in prune_result.stdout"

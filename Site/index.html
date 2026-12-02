@@ -22,9 +22,28 @@
   a:hover { color: #f2fa8a; }
   code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
   .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 24px 64px; }
-  .top-row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; margin-bottom: 40px; }
-  .top-row a { color: var(--muted); text-decoration: none; }
-  .top-row a:hover { color: var(--text); }
+  /* ---- nav + hero, carried over from the previous version of this page ---- */
+  header.nav {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(8,9,10,0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; max-width: 1200px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; color: #fff; font-size: 14px; text-decoration: none; }
+  .brand:hover { color: #fff; }
+  .brand .mark { flex: none; }
+  .nav-links a { font-size: 13px; color: var(--muted); padding: 8px 12px; border-radius: 6px; text-decoration: none; }
+  .nav-links a:hover { color: #fff; background: rgba(255,255,255,0.05); }
+  .top-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+  .top-link { font-size: 0.78rem; color: var(--muted); text-decoration: none; box-shadow: 0 0 0 1px var(--line) inset; border-radius: 999px; padding: 0.3rem 0.8rem; }
+  .top-link:hover { color: #fff; box-shadow: 0 0 0 1px #383b3f inset; }
+  .hero-zone { position: relative; margin: -32px -24px 0; padding: 48px 24px 8px; overflow: hidden; }
+  .net-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.75; }
+  .hero-zone-content { position: relative; z-index: 1; }
+  .eyebrow { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 0.9rem; }
+  header.page-head { margin-bottom: 2.8rem; }
+  header.page-head p { color: var(--muted); max-width: 66ch; font-size: 1.02rem; margin: 0; }
+  header.page-head h1 { color: #fff; max-width: 24ch; margin: 0 0 0.9rem; }
   h1 { margin: 6px 0 8px; font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
   .lede { margin: 0 0 32px; color: var(--muted); max-width: 760px; font-size: 16px; }
 
@@ -53,12 +72,10 @@
   .footnotes img { width: 18px; height: 18px; }
 
   .access { margin-top: 40px; }
-  .access h2, .diagram h2 { font-size: 20px; margin: 0 0 6px; }
-  .access p.sub, .diagram p.sub { margin: 0 0 16px; color: var(--muted); }
+  .access h2 { font-size: 20px; margin: 0 0 6px; }
+  .access p.sub { margin: 0 0 16px; color: var(--muted); }
   .access .chips li { padding: 10px 12px; }
 
-  .diagram { margin-top: 48px; }
-  .diagram iframe { width: 100%; aspect-ratio: 1400 / 950; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 
   footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 
@@ -70,16 +87,30 @@
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav class="top-row" aria-label="Site">
-    <a href="../index.html">&larr; back to portfolio</a>
-    <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">github.com/kyledupont/Homelab ↗</a>
-  </nav>
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><svg class="mark" width="24" height="22" viewBox="0 0 24 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 6.6L5.4 16.2M12 6.6l6.6 9.6M6.2 16.6h11.6" stroke="#e4f222" stroke-width="1.3" stroke-linecap="round"/><circle cx="12" cy="4.6" r="2.1" fill="#e4f222"/><circle cx="4.4" cy="17.2" r="2.1" fill="#e4f222"/><circle cx="19.6" cy="17.2" r="2.1" fill="#e4f222"/></svg>Kyle Dupont</a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Repo ↗</a>
+    </nav>
+  </div>
+</header>
 
-  <header>
-    <h1>Kyle's homelab: every VM at a glance</h1>
-    <p class="lede">One Proxmox host (32 GB, i9-9900K) running five VMs. Each card shows what the VM is for, what runs on it, how it's managed and whether it's backed up. Kept current as the lab changes; the <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">repo</a> has the reasoning behind each decision.</p>
-  </header>
+<div class="wrap">
+  <div class="hero-zone">
+    <canvas id="netbg" class="net-canvas" aria-hidden="true"></canvas>
+    <div class="hero-zone-content">
+      <div class="top-row">
+        <a class="top-link" href="../index.html">&larr; back to portfolio</a>
+        <a class="top-link" href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">github.com/kyledupont/Homelab ↗</a>
+      </div>
+      <header class="page-head">
+        <span class="eyebrow mono">Kyle's Homelab — system map</span>
+        <h1>Where everything lives, and what runs on it</h1>
+        <p>One Proxmox box (32 GB, i9-9900K) running five VMs, one of which quietly became the control point for all the others. Each card shows what the VM is for, what runs on it, how it's managed and whether it's backed up. Kept current as the lab evolves; see the <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">repo</a> for the reasoning behind every decision.</p>
+      </header>
+    </div>
+  </div>
 
   <main class="grid">
     <section class="card wide bastion" aria-labelledby="vm-automation01">
@@ -163,15 +194,87 @@
     </ul>
   </section>
 
-  <section class="diagram" aria-labelledby="drawio-heading">
-    <h2 id="drawio-heading">The same lab, as a diagram</h2>
-    <p class="sub">Drawn in draw.io and kept in the repo as <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/diagrams/system-map.drawio" target="_blank" rel="noopener">Docs/diagrams/system-map.drawio</a>. Zoom and pan below.</p>
-    <iframe title="Homelab system map, layered diagram" src="https://viewer.diagrams.net/?lightbox=0&amp;nav=1&amp;toolbar=zoom&amp;border=0#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Fkyledupont%2FHomelab%2Fmain%2FDocs%2Fdiagrams%2Fsystem-map.drawio" loading="lazy"></iframe>
-  </section>
 
   <footer>
     Part of <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Kyle's Homelab</a>. See <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Roadmap.md" target="_blank" rel="noopener">Docs/Roadmap.md</a>, <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Ansible.md" target="_blank" rel="noopener">Docs/Ansible.md</a> and <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Terraform.md" target="_blank" rel="noopener">Docs/Terraform.md</a> for the reasoning behind each piece. Logos from the <a href="https://selfh.st/icons/" target="_blank" rel="noopener">selfh.st icon set</a> and each project's own site.
   </footer>
 </div>
+<script>
+(function () {
+  var canvas = document.getElementById('netbg');
+  var zone = canvas.closest('.hero-zone');
+  var ctx = canvas.getContext('2d');
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var nodes = [];
+  var W = 0, H = 0;
+  var MAX_DIST = 130;
+
+  function seedNodes() {
+    var count = Math.max(16, Math.min(34, Math.round((W * H) / 16000)));
+    nodes = [];
+    for (var i = 0; i < count; i++) {
+      nodes.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: (Math.random() - 0.5) * 0.22,
+        lime: Math.random() < 0.28
+      });
+    }
+  }
+
+  function resize() {
+    W = zone.offsetWidth;
+    H = zone.offsetHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    seedNodes();
+  }
+
+  function step() {
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.x += n.vx; n.y += n.vy;
+      if (n.x < 0 || n.x > W) n.vx *= -1;
+      if (n.y < 0 || n.y > H) n.vy *= -1;
+      n.x = Math.max(0, Math.min(W, n.x));
+      n.y = Math.max(0, Math.min(H, n.y));
+    }
+    for (var i = 0; i < nodes.length; i++) {
+      for (var j = i + 1; j < nodes.length; j++) {
+        var a = nodes[i], b = nodes[j];
+        var dx = a.x - b.x, dy = a.y - b.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < MAX_DIST) {
+          var alpha = (1 - dist / MAX_DIST) * 0.16;
+          ctx.strokeStyle = 'rgba(208,214,224,' + alpha + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.lime ? 1.8 : 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = n.lime ? 'rgba(228,242,34,0.55)' : 'rgba(138,143,152,0.5)';
+      ctx.fill();
+    }
+    if (!reduceMotion) requestAnimationFrame(step);
+  }
+
+  resize();
+  step();
+  window.addEventListener('resize', resize, { passive: true });
+})();
+</script>
 </body>
 </html>

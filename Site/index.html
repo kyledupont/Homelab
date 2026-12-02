@@ -333,6 +333,12 @@
     <div class="legend-item"><span class="legend-line dashed"></span>Reachable, but deliberately not centrally managed</div>
   </div>
 
+  <section aria-labelledby="drawio-heading" style="margin-top: 2.5rem;">
+    <h2 id="drawio-heading" style="font-size: 1.25rem; margin: 0 0 0.4rem;">The same lab, as a diagram</h2>
+    <p style="margin: 0 0 1rem; color: var(--muted, #9aa0a8);">Drawn in draw.io and kept in the repo as <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/diagrams/system-map.drawio" target="_blank" rel="noopener">Docs/diagrams/system-map.drawio</a>; open it in <a href="https://app.diagrams.net/#Hkyledupont%2FHomelab%2Fmain%2FDocs%2Fdiagrams%2Fsystem-map.drawio" target="_blank" rel="noopener">diagrams.net</a> to edit. Zoom and pan below.</p>
+    <iframe title="Homelab system map, layered diagram" src="https://viewer.diagrams.net/?lightbox=0&amp;nav=1&amp;toolbar=zoom&amp;border=0#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Fkyledupont%2FHomelab%2Fmain%2FDocs%2Fdiagrams%2Fsystem-map.drawio" loading="lazy" style="width: 100%; aspect-ratio: 1400 / 950; border: 1px solid #23262b; border-radius: 12px; background: #08090a;"></iframe>
+  </section>
+
   <p class="closing">The pattern underneath all of this: <b>one machine holds the keys and the tools, everything else just gets reached out to.</b> The Windows workstation is the exception — Terraform is a native Windows binary, so it's the one tool that talks to Proxmox directly instead of routing through automation01.</p>
 
   <footer>

@@ -95,3 +95,7 @@ wired into CI. Order of operations, and who does what:
 - Hermes is parked: the service runs, but replies fail until the Anthropic API account has credits (Pro limits don't
   apply to API keys).
 - Homepage: Plex, Prometheus and GitHub icons broke when dashboard-icons stopped serving them; switched to `sh-` (selfh.st) icons.
+- Herdr iPhone app connected to agents01 as `kyle`. Gotcha: iOS auto-capitalized the user to `Kyle`; Linux user
+  names are case-sensitive, so sshd logged "Invalid user Kyle" and Tailscale SSH refused it (the policy allows `kyle`).
+  The phone's `herdr-mobile` public key is also in `kyle`'s `authorized_keys`, so it can connect via `192.168.1.22`
+  (regular sshd) as well as over Tailscale SSH.

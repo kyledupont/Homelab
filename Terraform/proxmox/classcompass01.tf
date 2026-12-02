@@ -25,7 +25,7 @@ resource "proxmox_virtual_environment_vm" "classcompass01" {
   }
 
   memory {
-    dedicated = 4096 # raised from 2048 2026-12-01: `next build` OOM-killed at 2 GB
+    dedicated = 2048 # back to 2 GB 2026-12-01: the image is now built in GitHub Actions, so the VM only runs it (~110 MB)
   }
 
   disk {

@@ -53,6 +53,15 @@ Credential management only — no dynamic secrets, PKI, or database credential g
 ### Long-term goal
 Vault becomes the centralized credential source for AI agents and MCP servers, so automation tooling never embeds credentials directly. Future agents (Proxmox/TrueNAS MCP tools, custom Claude Agent SDK agents — see [AI.md](AI.md)) should pull secrets from Vault immediately before making an SSH or API call, rather than reading them from `.env` files or config.
 
+## Non-human identities: agents01 and Tailscale (2026-12-01)
+
+AI agents are non-human identities, so they get the same least-privilege treatment a service account would:
+
+- **Own VM.** `agents01` holds no Ansible keys, vault password, or Docker socket — those stay on `automation01`.
+- **Own user.** Hermes runs as `hermes` with no sudo. Its Discord bot only listens to one user ID in one private channel.
+- **Scoped secrets.** Discord token, LLM API key and Tailscale auth key live in `Ansible/host_vars/agents01/vault.yml` (Ansible Vault). The LLM provider gets a spend cap.
+- **Network policy as code.** [tailscale-acl.hujson](tailscale-acl.hujson) defines tag owners (`tag:homelab`, `tag:agent`), auto-approves only the LAN route from `tag:homelab`, and only accepts Tailscale SSH to `tag:agent` as `kyle`. Auth keys are tagged, single-use, and expire in a day.
+
 ## Human passwords — Google Password Manager (no self-hosted component)
 
 Admin logins to homelab servers/services (Proxmox, TrueNAS, Uptime Kuma, GitHub, router, switch, etc.) stay in Google Password Manager. Decided against Vaultwarden or any self-hosted password manager — not enough marginal value to justify deploying and maintaining a second credential system alongside Vault.

@@ -17,9 +17,11 @@ Both 4TB drives are passed through to the `truenas01` VM as individual disks (`/
 |---|---|
 | Pool | `tank` |
 | Layout | **Mirror (2-wide)** — WD Red 4TB + HGST Ultrastar 4TB, extended from the original single-disk stripe on 2026-07-15, resilvered cleanly with 0 errors |
-| Dataset | `tank/media` (record size `1M`, tuned for large sequential media files) |
+| Datasets | `tank/media` (record size `1M`, tuned for large sequential media files), `tank/postgres` (Postgres data dir for automation01), `tank/backups` (VM backup target, 2026-12-01) |
 | NFS share | `/mnt/tank/media`, currently allowed from `192.168.1.0/24` (should be narrowed to `192.168.1.50` now that `plex01` has a fixed IP) |
 | SMB share | `/mnt/tank/media`, named `media` — used for bulk file copies from Windows (separate Samba password required per user) |
+| NFS share (backups) | `/mnt/tank/backups`, allowed from the Proxmox host (`192.168.1.10`) only, maproot root (Proxmox writes backups as root) |
+| Snapshots | One daily recursive snapshot task on `tank` (00:00, keep 2 weeks) — covers `postgres`, `backups`, `media`, `Documents` |
 
 ## VM disk layout
 
@@ -28,10 +30,28 @@ Both 4TB drives are passed through to the `truenas01` VM as individual disks (`/
 | automation01 | 80GB (local-lvm, SSD) | — |
 | truenas01 | 32GB (local-lvm, SSD) — TrueNAS OS only | 2x 4TB passthrough, mirrored (`tank` pool) |
 | plex01 | 40GB (local-lvm, SSD) | NFS mount from `truenas01:/mnt/tank/media` at `/mnt/media` |
+| classcompass01 | 20GB | — |
+| agents01 | 40GB | — |
+
+<!-- TODO(Kyle): confirm which storage pool (local-lvm vs ssd2-thin) classcompass01 and agents01 disks live on -->
+
+Every Linux VM also has a **2GB swapfile** (`Ansible/playbooks/configure_swap.yml`, 2026-12-01). Swap is disk space the kernel can page memory out to when RAM runs short — slower than RAM, but it turns an out-of-memory kill into a slowdown. The 2026-12-01 audit found no VM had any.
 
 ## Backups
 
-Not yet implemented. Per the original plan: Proxmox's native snapshots/backups first, Proxmox Backup Server deferred until the lab is large enough to benefit from deduplication (10+ VMs).
+**Implemented 2026-12-01** (before that, nothing outside `tank` was protected — see the audit in [Roadmap.md](Roadmap.md)). Two layers, because they protect against different things:
+
+| Layer | What | Protects against |
+|---|---|---|
+| VM backups | Proxmox storage `truenas-backups` (NFS `192.168.1.40:/mnt/tank/backups`, content: backup). Job `nightly-truenas`: 02:00, VMs 100–103 (agents01, automation01, plex01, classcompass01), snapshot mode, zstd, keep 7 daily / 4 weekly | A broken or deleted VM — including all the local Docker volumes (n8n, Portainer, Uptime Kuma, Grafana, Prometheus, Pi-hole, Plex/Jellyfin config) |
+| ZFS snapshots | Daily recursive snapshot of `tank`, 2-week retention | Deleted or corrupted files on TrueNAS (the mirror alone only protects against a dead disk) |
+
+- **Snapshot mode** means the VM keeps running while it's backed up (QEMU freezes a consistent point in time); **zstd** is the compression.
+- **`truenas01` is excluded** from the VM job: its data is what's being backed up to, and its own config is small.
+- First test backup (classcompass01) succeeded: 6.8 GB, 2026-12-01.
+- Proxmox Backup Server is still deferred until the lab is large enough to benefit from deduplication (10+ VMs).
+
+**Not done yet:** a full restore test, and an offsite copy (e.g. Backblaze B2 via TrueNAS Cloud Sync) — both copies currently live on the same physical box.
 
 ## Open items
 
@@ -41,7 +61,7 @@ Not yet implemented. Per the original plan: Proxmox's native snapshots/backups f
 
 ### 2TB backup drive — dropped (2026-07-21)
 
-No longer part of the plan — it was never successfully reconnected/detected (see Lessons Learned, first flagged 2026-07-14), and it's no longer needed. Backups are still deferred per the original plan (Proxmox native snapshots/backups first, PBS once the lab is large enough).
+No longer part of the plan — it was never successfully reconnected/detected (see Lessons Learned, first flagged 2026-07-14), and it's no longer needed. Backups went to TrueNAS instead (2026-12-01, see "Backups" above).
 
 ### NVMe / cache device — evaluated, declined (2026-07-17)
 

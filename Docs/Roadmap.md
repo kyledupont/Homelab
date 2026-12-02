@@ -35,8 +35,8 @@ or corruption.
 - [x] Checked: TrueNAS had no snapshot tasks; Proxmox has no NFS backup storage (only `local`)
 
 ### 2. RAM
-- [ ] classcompass01: 2 GB → 4 GB, or build the image in CI (GHCR) and keep 2 GB
-- [ ] 2 GB swapfile on every Docker VM via Ansible
+- [x] classcompass01: 2 GB → 4 GB (`classcompass01.tf`; building the image in CI/GHCR to go back to 2 GB is still an option)
+- [x] 2 GB swapfile on every VM via Ansible (`configure_swap.yml`)
 - [ ] Measure the Proxmox host (`free -m`, `qm list`, `dmidecode -t 16 -t 17`, ARC stats) before buying RAM.
       Planned total after changes is about 28 GB of 32. Revisit when Immich lands.
 

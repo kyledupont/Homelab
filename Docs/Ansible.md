@@ -16,9 +16,9 @@ Unlike Terraform (a self-contained Go binary with a native Windows build), **Ans
 
 Installed via `sudo apt-get install -y ansible` → `ansible [core 2.16.3]` (Ubuntu 24.04's package).
 
-## Inventory: automation01 (local) + plex01 + classcompass01 (SSH)
+## Inventory: automation01 (local) + plex01 + classcompass01 + agents01 (SSH)
 
-[`Ansible/inventory.ini`](../Ansible/inventory.ini) has three hosts in `docker_hosts`: `automation01` (`ansible_connection=local` — manages the host it's running on directly), `plex01` (real SSH, `192.168.1.50`), and `classcompass01` (real SSH, `192.168.1.21`).
+[`Ansible/inventory.ini`](../Ansible/inventory.ini) has three hosts in `docker_hosts`: `automation01` (`ansible_connection=local` — manages the host it's running on directly), `plex01` (real SSH, `192.168.1.50`), and `classcompass01` (real SSH, `192.168.1.21`). `agents01` (`192.168.1.22`) is in its own `agent_hosts` group because it runs no Docker — playbooks that target `docker_hosts` never touch it.
 
 ## Cross-host management: a dedicated SSH keypair for automation01
 
@@ -108,6 +108,16 @@ No NFS mount needed here (unlike Postgres/Plex) — the app's only persistent st
 stays on `automation01`'s shared container; `classcompass01` just makes a LAN-only client connection to
 it, no change to `automation01`'s own exposure.
 
+## Playbooks added 2026-12-01 (run by hand, not in CI)
+
+None of these are in `deploy-ansible.yml` yet, so a push to `main` doesn't run them. Run them from `automation01` with `--vault-password-file .vault_pass`.
+
+- **`configure_swap.yml`** — creates a 2GB swapfile on every host in `docker_hosts` + `agent_hosts`, persists it in `/etc/fstab`, and sets `vm.swappiness=10` (swap only when RAM is nearly full). The audit that day found no VM had swap.
+- **`configure_tailscale_router.yml`** — installs Tailscale on `automation01` and advertises `192.168.1.0/24` as a subnet route (`tag:homelab`). Auth key comes from `vault_tailscale_router_authkey` in automation01's vault. See [Network.md](Network.md) "Remote access".
+- **`deploy_agents01.yml`** — sets up `agents01`: a non-sudo `hermes` user running Hermes Agent with a `hermes-gateway` systemd service, herdr-core, and Tailscale as `tag:agent` with Tailscale SSH. Secrets (Discord bot token, LLM API key, allowed Discord user/channel IDs, Tailscale auth key) live in `Ansible/host_vars/agents01/vault.yml`.
+
+<!-- TODO(Kyle): decide whether these belong in deploy-ansible.yml; swap and Tailscale are idempotent, deploy_agents01 restarts a service -->
+
 ## Running it
 
 Manually, from `automation01` (SSH in, or however you're driving it):
@@ -161,4 +171,5 @@ Registered as a systemd service, `actions.runner.Dup0n7-Homelab.automation01.ser
 
 - [x] Give `automation01` its own SSH keypair and authorize it on `plex01` — done 2026-07-23, see "Cross-host management" above. `truenas01` still not authorized/added.
 - [x] Decide whether `truenas01` should ever be Ansible-managed at all — **decided 2026-07-23: no.** It's a storage appliance driven through its own UI/API by design (ZFS pools, NFS/SMB exports, shares) — not a general-purpose Docker host like `automation01`/`plex01`, so there's nothing here that's actually a better fit for Ansible than TrueNAS's own tooling. `docker_hosts` in the inventory stays scoped to hosts that run Docker Compose stacks.
-- [ ] Next phase per the original order: Kubernetes (K3s), once Terraform + Ansible both feel solid.
+- [x] Next phase per the original order: Kubernetes (K3s) — done 2026-07-24, decommissioned 2026-11-18, see [Kubernetes.md](Kubernetes.md).
+- [ ] Wire the 2026-12-01 playbooks (swap, Tailscale router, agents01) into CI.

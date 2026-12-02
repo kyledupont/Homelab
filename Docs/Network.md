@@ -19,13 +19,21 @@ Static IPs should also get a DHCP reservation/exclusion set on the router to pre
 | automation01 | `192.168.1.20` | Docker host — n8n, Postgres, Portainer, Uptime Kuma, Homepage, Pi-hole, Grafana, Prometheus, Node Exporter, mcp-uptime-kuma, mcp-n8n — see README.md "Docker Services" for the current, authoritative list |
 | truenas01 | `192.168.1.40` | TrueNAS SCALE (Community Edition) — ZFS storage. Deliberately not Prometheus-scraped (see "Monitoring scope" below). |
 | plex01 | `192.168.1.50` | Docker host — Plex, Portainer Agent, Node Exporter |
-| k3s-master01 | `192.168.1.60` | Single-node K3s; Node Exporter runs as a native systemd service (no Docker daemon on this host) |
+| ~~k3s-master01~~ | `192.168.1.60` | Decommissioned 2026-11-18 — freed for RAM headroom, see [Kubernetes.md](Kubernetes.md) |
 | classcompass01 | `192.168.1.21` | Docker host — class-compass (own repo), Cloudflare Tunnel, Portainer Agent. Split off onto its own VM rather than automation01 specifically to serve classcompass.io publicly (Cloudflare Tunnel, outbound-only) without widening automation01's attack surface — same reasoning as plex01. |
+| agents01 | `192.168.1.22` | AI agents host — Claude Code, herdr-core, Hermes Agent. No Docker. On Tailscale as `tag:agent`. |
 | dc01 | Not yet built | Reserved: `192.168.1.30` (Windows Server / AD, per original plan) |
 
 ## Remote access
 
-Not yet configured. Original plan calls for Tailscale for general remote access to the lab, rather than exposing services directly to the internet.
+**Tailscale, set up 2026-12-01.** Tailscale is a WireGuard-based mesh VPN: each device gets a stable `100.x` address on a private "tailnet", and an admin-console policy decides who can reach what. Nothing is port-forwarded on the router. Chosen over Twingate: free personal tier, headless auth keys, ACLs as code, and Herdr's mobile app discovers Tailscale devices directly.
+
+- **Subnet router on `automation01`** (`tag:homelab`) — advertises `192.168.1.0/24`, so a tailnet device can reach every LAN IP without each VM running Tailscale itself. The route is auto-approved for `tag:homelab` in the policy. Set up by `Ansible/playbooks/configure_tailscale_router.yml`.
+- **`agents01` joins directly** as `tag:agent` with **Tailscale SSH** on: Tailscale handles SSH auth with tailnet identity instead of keys, and the policy only accepts the `kyle` user. Set up by `Ansible/playbooks/deploy_agents01.yml`.
+- **Policy as code** — [tailscale-acl.hujson](tailscale-acl.hujson) is the source of truth, pasted into the admin console (not applied automatically).
+- **Auth keys** — tagged, single-use, 1-day expiry, used once by hand and not stored.
+- Gotcha: Linux user names are case-sensitive. The Herdr iPhone app auto-capitalized `kyle` to `Kyle`, and Tailscale SSH refused it.
+- Still to do: log the phone + desktop into the tailnet as regular clients (see [Roadmap.md](Roadmap.md)).
 
 **`plex01` is the deliberate exception.** It's kept on its own VM specifically so it can eventually be exposed to the internet — sharing with people outside the household — without widening `automation01`'s attack surface, since `automation01` holds the Ansible SSH keys, the GitHub Actions runner, and the rest of the control-plane tooling. Not yet exposed; when it happens, options under consideration are Plex's own built-in Remote Access, Tailscale Funnel, or a reverse proxy + own domain (the last one is more work but better practice for the Reverse Proxy/SSL goals elsewhere in this repo).
 
@@ -33,7 +41,7 @@ Not yet configured. Original plan calls for Tailscale for general remote access 
 
 ## Monitoring scope (2026-08-25)
 
-Prometheus scrapes Node Exporter on `automation01`, `plex01`, and `k3s-master01` — every host that's either a general-purpose Docker host or an Ansible-managed VM. **`truenas01` is deliberately excluded**, consistent with the existing decision (see [Ansible.md](Ansible.md) "Open questions") to keep it driven entirely through its own UI/API rather than treated like a general-purpose host: it's a storage appliance, not a Docker/Ansible target, and TrueNAS SCALE already ships its own built-in Reporting graphs (CPU/memory/disk/network/ZFS) for that exact purpose. If unified Prometheus/Grafana visibility into `truenas01` is ever wanted, the right path is deploying `node_exporter` as a TrueNAS **App** through its own web UI (not via SSH/Ansible from `automation01`), then adding it as one more static target in `Docker/Monitoring/prometheus.yml` — a manual, one-time step consistent with how everything else about that host is managed.
+Prometheus scrapes Node Exporter on `automation01` and `plex01` — every host that's either a general-purpose Docker host or an Ansible-managed VM. **`truenas01` is deliberately excluded**, consistent with the existing decision (see [Ansible.md](Ansible.md) "Open questions") to keep it driven entirely through its own UI/API rather than treated like a general-purpose host: it's a storage appliance, not a Docker/Ansible target, and TrueNAS SCALE already ships its own built-in Reporting graphs (CPU/memory/disk/network/ZFS) for that exact purpose. (It briefly also scraped `k3s-master01` — decommissioned 2026-11-18, see [Kubernetes.md](Kubernetes.md).) <!-- TODO(Kyle): classcompass01 and agents01 aren't scraped yet; decide whether they should be --> If unified Prometheus/Grafana visibility into `truenas01` is ever wanted, the right path is deploying `node_exporter` as a TrueNAS **App** through its own web UI (not via SSH/Ansible from `automation01`), then adding it as one more static target in `Docker/Monitoring/prometheus.yml` — a manual, one-time step consistent with how everything else about that host is managed.
 
 ## Pi-hole (internal DNS + ad blocking)
 

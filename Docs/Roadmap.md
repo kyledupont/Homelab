@@ -13,7 +13,7 @@ move its details into the topical doc (Architecture, Storage, Network, Ansible, 
 | truenas01 | 8 GB | not measured | ZFS ARC uses spare RAM by design |
 | plex01 | 4 GB | 1.2 GB | Plex + Jellyfin eval |
 | classcompass01 | 2 GB | 0.9 GB | `next build` needs about 1.5–2.5 GB, so builds can be OOM-killed. Fixed by building in CI; the app itself uses ~110 MB |
-| **Total** | **22 GB of 32 GB** | | Proxmox host itself not yet measured (no SSH key on the host) |
+| **Total** | **22 GB of 32 GB** (now 28 GB with agents01 + classcompass01 at 4 GB; 26 GB once classcompass01 is back to 2 GB) | | Host after changes: 31 GB usable, 25 GB used, 6 GB available, 2.9 GB of host swap in use, i9-9900K x16 |
 
 ### Backups
 
@@ -26,13 +26,13 @@ or corruption.
 ## Planned work
 
 ### 1. Backups
-- [ ] TrueNAS: create dataset `tank/backups`, export via NFS to the Proxmox host only
-- [ ] Proxmox: add it as storage (content: VZDump backup files)
-- [ ] Proxmox: nightly backup job for automation01, plex01, classcompass01 (and agents01). Snapshot mode, zstd, keep 7 daily / 4 weekly. truenas01 is excluded, since a NAS can't usefully back itself up
-- [ ] TrueNAS: periodic snapshot tasks on `tank/postgres`, `tank/backups` (and `tank/media` if wanted)
+- [x] TrueNAS: create dataset `tank/backups`, export via NFS to the Proxmox host only (maproot root, 2026-12-01)
+- [x] Proxmox: storage `truenas-backups` (NFS 192.168.1.40:/mnt/tank/backups, content: backup)
+- [x] Proxmox: job `nightly-truenas`, 02:00, VMs 100,101,102,103, snapshot mode, zstd, keep 7 daily / 4 weekly. truenas01 excluded. Test backup of classcompass01 OK (6.8 GB, 2026-12-01)
+- [x] TrueNAS: one daily recursive snapshot task on `tank` (00:00, keep 2 weeks), covering postgres, backups, media, Documents
 - [ ] Test one restore end to end
 - [ ] Later: offsite copy of Postgres and VM backups (e.g. Backblaze B2 via TrueNAS Cloud Sync)
-- [ ] Check first: Proxmox, Datacenter → Backup, for any existing jobs
+- [x] Checked: TrueNAS had no snapshot tasks; Proxmox has no NFS backup storage (only `local`)
 
 ### 2. RAM
 - [x] classcompass01: build the image in CI (GHCR) and keep 2 GB (chosen over 4 GB; see Docs/Ansible.md "Image built in CI")
@@ -79,3 +79,23 @@ wired into CI. Order of operations, and who does what:
 | 9 | Create `host_vars/agents01/vault.yml` and add `vault_tailscale_router_authkey` to automation01's vault | Kyle on automation01 |
 | 10 | Run `configure_tailscale_router.yml`, approve the route; run `deploy_agents01.yml` | automation01 |
 | 11 | Install Herdr on desktop + phone, add `kyle@agents01` | Kyle |
+
+### agents01 status (2026-12-01)
+- Hermes v0.23.5 is live as the `hermes-gateway` systemd service (provider `anthropic`, model `claude-sonnet-5-5`).
+  Discord bot "Hermes Homelab" is limited to Kyle's user ID and one private channel, and needs an @-mention.
+- Gotcha: running `hermes chat` by hand auto-starts a background gateway (`--idle-exit`). If that one is running,
+  the systemd unit exits with status 75 ("host gateway already serves profile"). Fix: kill the stray process,
+  then `systemctl restart hermes-gateway`.
+- herdr-core `hc` 0.1.23 installed for `kyle`. Tailscale: agents01 = `tag:agent`, Tailscale SSH on.
+- Claude Code 2.1.334 installed for `kyle` on agents01 (native installer, `~/.local/bin/claude`). Signed in with Kyle's
+  Claude Pro account, so it runs on the subscription, not API credits. Driven from Herdr (desktop: `herdr-app` on the
+  Windows workstation, SSH alias `agents01` in `~/.ssh/config`; phone: Herdr app over Tailscale).
+- Gotcha: Claude Code's installer failed with "CPU is missing SSE4.2". Proxmox's default vCPU type (`qemu64`) hides
+  it. Fixed by `cpu.type = "host"` in `agents01.tf` (the apply restarts the VM).
+- Hermes is parked: the service runs, but replies fail until the Anthropic API account has credits (Pro limits don't
+  apply to API keys).
+- Homepage: Plex, Prometheus and GitHub icons broke when dashboard-icons stopped serving them; switched to `sh-` (selfh.st) icons.
+- Herdr iPhone app connected to agents01 as `kyle`. Gotcha: iOS auto-capitalized the user to `Kyle`; Linux user
+  names are case-sensitive, so sshd logged "Invalid user Kyle" and Tailscale SSH refused it (the policy allows `kyle`).
+  The phone's `herdr-mobile` public key is also in `kyle`'s `authorized_keys`, so it can connect via `192.168.1.22`
+  (regular sshd) as well as over Tailscale SSH.

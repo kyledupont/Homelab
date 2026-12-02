@@ -1,400 +1,177 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Where everything lives — Kyle's Homelab</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kyle's Homelab — System Map</title>
+<meta name="description" content="Every VM in Kyle's homelab at a glance: what it runs, how it's managed, and how it's backed up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-
-  /* same token system as the portfolio site */
   :root {
-    --void: #08090a; --carbon: #0f1011; --obsidian: #161718;
-    --graphite: #23252a; --smoke: #383b3f;
-    --ash: #62666d; --fog: #8a8f98; --mist: #d0d6e0; --bone: #e5e5e6; --paper: #ffffff;
-    --lime: #e4f222; --lime-ink: #08090a;
-    --green: #27a644; --teal: #02b8cc; --violet: #8b5cf6;
-    --r-btn: 6px; --r-card: 14px; --r-pill: 9999px;
+    --bg: #08090a; --panel: #0e1012; --chip: #15181c; --chip-2: #1b1f24;
+    --line: #23262b; --text: #e8eaed; --muted: #9aa0a8; --soft: #c3c8cf;
+    --lime: #e4f222; --violet: #a78bfa;
   }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; line-height: 1.5; }
+  ::selection { background: var(--lime); color: var(--bg); }
+  a { color: var(--lime); }
+  a:hover { color: #f2fa8a; }
+  code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 24px 64px; }
+  .top-row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; margin-bottom: 40px; }
+  .top-row a { color: var(--muted); text-decoration: none; }
+  .top-row a:hover { color: var(--text); }
+  h1 { margin: 6px 0 8px; font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+  .lede { margin: 0 0 32px; color: var(--muted); max-width: 760px; font-size: 16px; }
 
-  body {
-    background: var(--void);
-    color: var(--bone);
-    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-    font-feature-settings: 'cv01' 1, 'ss03' 1, 'zero' 1;
-    line-height: 1.55;
-    padding: 0 24px 96px;
-  }
-  ::selection { background: var(--lime); color: var(--lime-ink); }
-  .page { max-width: 960px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .card.wide { grid-column: span 3; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+  .card.bastion { border-color: var(--lime); }
+  .card.storage { border-color: var(--violet); grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); }
+  .card-head { display: flex; align-items: center; gap: 10px; }
+  .card-head img { width: 30px; height: 30px; }
+  .card-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+  .bastion .card-head h2 { color: var(--lime); font-size: 21px; }
+  .role { margin: 0; font-size: 14px; color: var(--muted); }
+  .specs { margin: 0; font-size: 13px; line-height: 21px; color: var(--soft); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+  .bastion .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; }
+  .chips li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--chip); font-size: 14px; }
+  .chips li.alt { background: var(--chip-2); }
+  .chips img { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; }
+  .chips .port { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .col h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+  .col p { margin: 0; font-size: 14px; color: var(--soft); line-height: 22px; }
 
-  h1, h2, .card-name { font-weight: 590; color: var(--paper); margin: 0; letter-spacing: -0.015em; text-wrap: balance; }
-  code, .mono, .eyebrow, .tag, .edge-label { font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
-  a { color: var(--mist); }
+  .footnotes { display: flex; gap: 24px; flex-wrap: wrap; margin: 24px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .footnotes li { display: inline-flex; align-items: center; gap: 8px; }
+  .footnotes img { width: 18px; height: 18px; }
 
-  /* ---- nav, shared with the portfolio ---- */
-  header.nav {
-    position: sticky; top: 0; z-index: 40;
-    background: rgba(8,9,10,0.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 1px 0 var(--graphite);
-    margin: 0 -24px 3rem;
-  }
-  .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; max-width: 960px; margin: 0 auto; }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 590; color: var(--paper); font-size: 14px; text-decoration: none; }
-  .brand .mark { flex: none; display: inline-flex; }
-  .card-icon { display: inline-flex; color: var(--fog); margin-right: 0.5rem; vertical-align: -5px; }
-  .card-name-row { display: flex; align-items: center; }
-  .bastion .card-icon, .proxmox-label .card-icon { color: inherit; }
-  .nav-links a { font-size: 13px; color: var(--fog); padding: 8px 12px; border-radius: var(--r-btn); }
-  .nav-links a:hover { color: var(--paper); background: rgba(255,255,255,0.05); }
+  .access { margin-top: 40px; }
+  .access h2, .diagram h2 { font-size: 20px; margin: 0 0 6px; }
+  .access p.sub, .diagram p.sub { margin: 0 0 16px; color: var(--muted); }
+  .access .chips li { padding: 10px 12px; }
 
-  .top-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
-  .top-link {
-    font-size: 0.78rem; color: var(--fog); text-decoration: none; display: inline-block;
-    box-shadow: 0 0 0 1px var(--graphite) inset; border-radius: 999px; padding: 0.3rem 0.8rem;
-  }
-  .top-link:hover { color: var(--paper); box-shadow: 0 0 0 1px var(--smoke) inset; }
+  .diagram { margin-top: 48px; }
+  .diagram iframe { width: 100%; aspect-ratio: 1400 / 950; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 
-  .hero-zone { position: relative; margin: 0 -24px; padding: 0 24px; overflow: hidden; }
-  .net-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.75; }
-  .hero-zone-content { position: relative; z-index: 1; }
+  footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 
-  .eyebrow { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); display: block; margin-bottom: 0.9rem; }
-  h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 0.9rem; max-width: 24ch; }
-  header.page-head p { color: var(--fog); max-width: 66ch; font-size: 1.02rem; margin: 0; }
-  header.page-head { margin-bottom: 2.8rem; }
-
-  .card {
-    background: var(--carbon);
-    box-shadow: 0 0 0 1px var(--graphite) inset;
-    border-radius: var(--r-card);
-    padding: 1.1rem 1.3rem;
-  }
-  .card-name { font-size: 1.05rem; margin: 0 0 0.15rem; }
-  .card-sub { font-size: 0.78rem; color: var(--fog); margin: 0 0 0.7rem; }
-  .card ul { margin: 0; padding-left: 1.05rem; font-size: 0.88rem; color: var(--fog); }
-  .card li { margin: 0.25rem 0; }
-  .card li b { color: var(--bone); font-weight: 510; }
-
-  .actors { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.4rem; }
-
-  .edge { display: flex; flex-direction: column; align-items: center; color: var(--fog); font-size: 0.68rem; padding: 0.6rem 0; }
-  .edge .line { width: 1px; height: 1.4rem; background: var(--graphite); }
-  .edge .label {
-    text-align: center; letter-spacing: 0.02em; background: var(--void);
-    padding: 0.2rem 0.6rem; box-shadow: 0 0 0 1px var(--graphite) inset;
-    border-radius: 999px; margin: 0.3rem 0; color: var(--fog);
-  }
-
-  .bastion {
-    background: var(--carbon);
-    box-shadow: 0 0 0 2px var(--lime) inset, 0 0 24px -8px rgba(228,242,34,0.25);
-    border-radius: 14px;
-    padding: 1.5rem 1.7rem;
-    margin: 0.2rem 0 0.6rem;
-  }
-  .bastion-head { display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
-  .bastion .card-name { font-size: 1.4rem; color: var(--lime); }
-  .bastion-tag {
-    font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lime-ink);
-    background: var(--lime); border-radius: 4px; padding: 0.14rem 0.45rem; font-weight: 500;
-  }
-  .bastion-ip { font-size: 0.85rem; color: var(--fog); margin: 0 0 1rem; }
-  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; }
-  .role { background: var(--obsidian); box-shadow: 0 0 0 1px var(--graphite) inset; border-radius: 8px; padding: 0.7rem 0.8rem; }
-  .role .n { font-size: 0.62rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fog); display: block; margin-bottom: 0.3rem; }
-  .role .t { font-size: 0.85rem; color: var(--bone); }
-  .role-docker { grid-column: 1 / -1; }
-  .svc-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.25rem 1.2rem; margin: 0; padding: 0; list-style: none; }
-  .svc-list li { font-size: 0.83rem; color: var(--fog); }
-  .svc-list li b { color: var(--bone); font-weight: 510; }
-
-  .fanout-label { text-align: center; font-size: 0.7rem; color: var(--fog); margin: 0.6rem 0 1rem; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.03em; }
-
-  .proxmox-box {
-    box-shadow: 0 0 0 2px var(--teal) inset;
-    border-radius: 14px;
-    padding: 2rem 1.5rem 1.5rem;
-    position: relative;
-    margin-top: 1.1rem;
-  }
-  .proxmox-label {
-    position: absolute; top: -0.85rem; left: 1.2rem; background: var(--void);
-    padding: 0 0.6rem; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase;
-    color: var(--teal); font-weight: 510; font-family: 'JetBrains Mono', monospace;
-  }
-  .proxmox-box .bastion { margin-top: 0; }
-  .managed-hosts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
-  .managed-hosts .card { display: flex; flex-direction: column; }
-  .managed-hosts .edge-label {
-    font-size: 0.66rem; color: var(--fog); background: var(--void);
-    box-shadow: 0 0 0 1px var(--graphite) inset; border-radius: 4px; padding: 0.25rem 0.5rem;
-    margin: -0.2rem 0 0.7rem; display: inline-block; align-self: flex-start;
-  }
-  .managed-hosts .card.dashed { box-shadow: 0 0 0 1px var(--violet) inset; }
-  .managed-hosts .card.dashed .edge-label { color: var(--violet); box-shadow: 0 0 0 1px var(--violet) inset; background: transparent; }
-
-  .github-row { display: flex; align-items: center; gap: 1rem; margin-top: 1.6rem; flex-wrap: wrap; }
-  .github-row .card { flex: 1 1 240px; }
-  .github-arrow { color: var(--fog); font-size: 0.8rem; text-align: center; flex: 0 0 auto; min-width: 140px; }
-  .github-arrow .label {
-    display: block; font-size: 0.68rem; background: var(--void);
-    box-shadow: 0 0 0 1px var(--graphite) inset; border-radius: 999px; padding: 0.2rem 0.6rem; margin-top: 0.3rem;
-  }
-
-  .legend {
-    margin-top: 3rem; padding-top: 1.5rem; box-shadow: 0 -1px 0 var(--graphite);
-    display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: 0.83rem; color: var(--fog);
-  }
-  .legend-item { display: flex; align-items: center; gap: 0.5rem; }
-  .legend-line { width: 1.4rem; height: 0; border-top: 1px solid var(--ash); }
-  .legend-line.dashed { border-top-style: dashed; border-color: var(--violet); }
-  .legend-line.solid-hub { border-top: 2px solid var(--lime); }
-  .legend-line.solid-build { border-top: 2px solid var(--teal); }
-
-  .closing { margin-top: 1.6rem; font-size: 1rem; max-width: 66ch; color: var(--bone); }
-  .closing b { color: var(--lime); }
-
-  footer {
-    margin-top: 3.5rem; padding-top: 1.2rem; box-shadow: 0 -1px 0 var(--graphite);
-    font-size: 0.78rem; color: var(--fog);
-  }
-  footer a { color: var(--fog); }
-  footer a:hover { color: var(--paper); }
-
-  @media (max-width: 720px) {
-    .actors { grid-template-columns: 1fr; }
-    .roles { grid-template-columns: 1fr; }
-    .svc-list { grid-template-columns: 1fr; }
-    .managed-hosts { grid-template-columns: 1fr; }
-    .github-row { flex-direction: column; }
-    .github-arrow { min-width: 0; }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .card.wide, .card.storage { grid-column: auto; grid-template-columns: 1fr; }
+    .bastion .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>
 </head>
 <body>
+<div class="wrap">
+  <nav class="top-row" aria-label="Site">
+    <a href="../index.html">&larr; back to portfolio</a>
+    <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">github.com/kyledupont/Homelab ↗</a>
+  </nav>
 
-<header class="nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><svg class="mark" width="24" height="22" viewBox="0 0 24 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 6.6L5.4 16.2M12 6.6l6.6 9.6M6.2 16.6h11.6" stroke="#e4f222" stroke-width="1.3" stroke-linecap="round"/><circle cx="12" cy="4.6" r="2.1" fill="#e4f222"/><circle cx="4.4" cy="17.2" r="2.1" fill="#e4f222"/><circle cx="19.6" cy="17.2" r="2.1" fill="#e4f222"/></svg>Kyle Dupont</a>
-    <nav class="nav-links">
-      <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Repo ↗</a>
-    </nav>
-  </div>
-</header>
+  <header>
+    <h1>Kyle's homelab: every VM at a glance</h1>
+    <p class="lede">One Proxmox host (32 GB, i9-9900K) running five VMs. Each card shows what the VM is for, what runs on it, how it's managed and whether it's backed up. Kept current as the lab changes; the <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">repo</a> has the reasoning behind each decision.</p>
+  </header>
 
-<div class="page">
-
-  <div class="hero-zone">
-    <canvas id="netbg" class="net-canvas" aria-hidden="true"></canvas>
-    <div class="hero-zone-content">
-      <div class="top-row">
-        <a class="top-link" href="../index.html">&larr; back to portfolio</a>
-        <a class="top-link" href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">github.com/kyledupont/Homelab ↗</a>
+  <main class="grid">
+    <section class="card wide bastion" aria-labelledby="vm-automation01">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div class="card-head"><img src="icons/ubuntu.png" alt=""><h2 id="vm-automation01">automation01</h2></div>
+        <p class="role">The bastion: holds the keys and reaches everything else. Never exposed to the internet.</p>
+        <p class="specs mono">192.168.1.20<br>VMID 101 · 4 vCPU · 8 GB · 80 GB<br>Terraform · backed up nightly</p>
       </div>
-
-      <header class="page-head">
-        <span class="eyebrow">Kyle's Homelab — system map</span>
-        <h1>Where everything lives, and what talks to what</h1>
-        <p>Six machines, one of which quietly became the control point for all the others. This traces every real connection built so far — what runs where, what SSHes into what, and with which key. Kept current as the lab evolves; see the <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">repo</a> for the full write-up behind every decision.</p>
-      </header>
-    </div>
-  </div>
-
-  <div class="actors">
-    <div class="card">
-      <div class="card-name card-name-row"><span class="card-icon"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="3.5" width="15" height="10.5" rx="1.4" stroke="currentColor" stroke-width="1.4"/><path d="M7.5 17.5h5M10 14v3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>Windows workstation</div>
-      <div class="card-sub">the dev machine</div>
-      <ul>
-        <li>The repo, edited locally</li>
-        <li><b>Terraform</b> runs here directly (Go binary, native Windows build)</li>
-        <li>Claude Code runs here</li>
+      <ul class="chips" aria-label="Runs on automation01">
+        <li><img src="icons/n8n.png" alt="">n8n</li>
+        <li><img src="icons/postgresql.png" alt="">Postgres</li>
+        <li><img src="icons/portainer.png" alt="">Portainer</li>
+        <li><img src="icons/uptime-kuma.png" alt="">Uptime Kuma</li>
+        <li><img src="icons/homepage.png" alt="">Homepage</li>
+        <li><img src="icons/pi-hole.png" alt="">Pi-hole</li>
+        <li><img src="icons/grafana.png" alt="">Grafana</li>
+        <li><img src="icons/prometheus.png" alt="">Prometheus</li>
+        <li class="alt"><img src="icons/ansible.png" alt="">Ansible control node</li>
+        <li class="alt"><img src="icons/github-light.png" alt="">Actions runner</li>
+        <li class="alt"><img src="icons/tailscale-light.png" alt="">Subnet router</li>
+        <li class="alt"><img src="icons/docker.png" alt="">+ Node Exporter, 2 MCP servers</li>
       </ul>
-    </div>
-    <div class="card">
-      <div class="card-name card-name-row"><span class="card-icon"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="5.5" cy="4.5" r="1.8" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="15.5" r="1.8" stroke="currentColor" stroke-width="1.4"/><circle cx="15" cy="10" r="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 6.3v7.4M7.1 9.2c1.6 1.7 3.4 1.9 6.2 1.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>GitHub</div>
-      <div class="card-sub">github.com/kyledupont/Homelab</div>
-      <ul>
-        <li>Source of truth — every change lands here via <code>git push</code></li>
-        <li>Hosts the Actions workflow definitions, and this page</li>
-        <li>Has no direct access into the lab itself</li>
+    </section>
+
+    <section class="card" aria-labelledby="vm-plex01">
+      <div class="card-head"><img src="icons/plex.png" alt=""><h2 id="vm-plex01">plex01</h2></div>
+      <p class="role">Media server</p>
+      <p class="specs mono">192.168.1.50<br>VMID 102 · 2 vCPU · 4 GB<br>Terraform · backed up nightly</p>
+      <ul class="chips" aria-label="Runs on plex01">
+        <li><img src="icons/plex.png" alt="">Plex</li>
+        <li><img src="icons/jellyfin.png" alt="">Jellyfin</li>
+        <li><img src="icons/portainer.png" alt="">Portainer Agent</li>
       </ul>
-    </div>
-  </div>
+    </section>
 
-  <div class="edge">
-    <div class="line"></div>
-    <span class="label">SSH · personal key · manual access</span>
-    <span class="label">Terraform · HTTPS API :8006 · provisions VMs</span>
-    <div class="line"></div>
-  </div>
+    <section class="card" aria-labelledby="vm-classcompass01">
+      <div class="card-head"><img src="icons/cloudflare.png" alt=""><h2 id="vm-classcompass01">classcompass01</h2></div>
+      <p class="role">Public site, <a href="https://classcompass.io" target="_blank" rel="noopener">classcompass.io</a>, on its own VM so the public edge can't widen automation01's attack surface</p>
+      <p class="specs mono">192.168.1.21<br>VMID 103 · 2 vCPU · 4 GB<br>Terraform · backed up nightly</p>
+      <ul class="chips" aria-label="Runs on classcompass01">
+        <li><img src="icons/docker.png" alt="">Next.js</li>
+        <li><img src="icons/cloudflare.png" alt="">Cloudflare Tunnel</li>
+      </ul>
+    </section>
 
-  <div class="proxmox-box">
-    <span class="proxmox-label"><span class="card-icon" style="vertical-align:-3px; margin-right:0.4rem;"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6.5" width="9" height="9" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="8.5" y="2.5" width="9" height="9" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="#08090a"/></svg></span>Proxmox (hypervisor) · 192.168.1.10 — every card below runs as a VM on this one physical box</span>
+    <section class="card" aria-labelledby="vm-agents01">
+      <div class="card-head"><img src="icons/claude.png" alt=""><h2 id="vm-agents01">agents01</h2></div>
+      <p class="role">AI agents, kept apart from the Ansible keys; agents run as non-sudo users</p>
+      <p class="specs mono">192.168.1.22 · tag:agent<br>VMID 100 · 2 vCPU · 4 GB<br>Terraform · backed up nightly</p>
+      <ul class="chips" aria-label="Runs on agents01">
+        <li><img src="icons/claude.png" alt="">Claude Code</li>
+        <li><img src="icons/herdr.png" alt="">herdr</li>
+        <li><img src="icons/hermes.png" alt="">Hermes</li>
+      </ul>
+    </section>
 
-    <div class="bastion">
-      <div class="bastion-head">
-        <span class="card-name card-name-row"><span class="card-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="2.5" width="15" height="6" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="11.5" width="15" height="6" rx="1.2" stroke="currentColor" stroke-width="1.4"/><circle cx="6" cy="5.5" r="0.9" fill="currentColor"/><circle cx="6" cy="14.5" r="0.9" fill="currentColor"/></svg></span>automation01</span>
-        <span class="bastion-tag">the bastion</span>
+    <section class="card wide storage" aria-labelledby="vm-truenas01">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div class="card-head"><img src="icons/truenas-scale.png" alt=""><h2 id="vm-truenas01">truenas01</h2></div>
+        <p class="specs mono">192.168.1.40<br>VMID 200 · 4 vCPU · 8 GB<br>2 × 4 TB passthrough</p>
       </div>
-      <div class="bastion-ip"><code>192.168.1.20</code> — the one machine everything else routes through</div>
-      <div class="roles">
-        <div class="role role-docker">
-          <span class="n card-name-row"><span class="card-icon"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 2.5l7.5 3.9L10 10.3 2.5 6.4 10 2.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.5 10.5L10 14.4l7.5-3.9M2.5 14.5L10 18.4l7.5-3.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Docker host — 11 containers</span>
-          <ul class="svc-list">
-            <li><b>n8n</b> — workflow automation</li>
-            <li><b>Postgres</b> — SQL Database</li>
-            <li><b>Portainer</b> — Docker UI, logs, manages plex01 too via Agent</li>
-            <li><b>Uptime Kuma</b> — uptime monitoring across every service</li>
-            <li><b>Homepage</b> — single-pane dashboard linking everything</li>
-            <li><b>Pi-hole</b> — network-wide DNS + ad blocking</li>
-            <li><b>Grafana</b> — dashboards, Prometheus pre-wired as its datasource</li>
-            <li><b>Prometheus</b> — scrapes itself + Node Exporter every 15s</li>
-            <li><b>Node Exporter</b> — host-level metrics (CPU/mem/disk/net)</li>
-            <li><b>mcp-uptime-kuma</b> — custom MCP server, exposes Uptime Kuma to Claude</li>
-            <li><b>mcp-n8n</b> — community MCP server, gives Claude n8n workflow access</li>
-          </ul>
-        </div>
-        <div class="role"><span class="n">Ansible control node</span><span class="t">holds <code>ansible_ed25519</code>, SSHes out to manage other hosts</span></div>
-        <div class="role"><span class="n">GitHub Actions runner</span><span class="t">systemd service, polls GitHub, executes jobs locally</span></div>
-        <div class="role"><span class="n">kubectl control point</span><span class="t">holds the K3s kubeconfig, talks to the cluster's API</span></div>
-      </div>
-    </div>
+      <div class="col"><h3>Storage</h3><p>ZFS mirror "tank" · NFS + SMB<br>media · postgres · backups datasets</p></div>
+      <div class="col"><h3>Protection</h3><p>Daily recursive snapshots, kept 2 weeks<br>Proxmox <code>nightly-truenas</code> job, 02:00, 7 daily + 4 weekly</p></div>
+    </section>
+  </main>
 
-    <p class="fanout-label">FROM HERE, AUTOMATION01 REACHES OUT TO EVERYTHING ELSE PROXMOX HOSTS</p>
+  <ul class="footnotes">
+    <li><img src="icons/proxmox.png" alt="">Proxmox VE 9.2 · 192.168.1.10</li>
+    <li><img src="icons/hashicorp-terraform.png" alt="">VMs are Terraform clones of one Ubuntu 24.04 cloud-init template</li>
+    <li><img src="icons/github-light.png" alt="">Config in github.com/kyledupont/Homelab</li>
+  </ul>
 
-    <div class="managed-hosts">
-      <div class="card">
-        <span class="edge-label">SSH, ansible key — ongoing config</span>
-        <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M8.3 6.8v6.4l5.4-3.2-5.4-3.2z" fill="currentColor"/></svg></span>plex01</div>
-        <div class="card-sub"><code>192.168.1.50</code></div>
-        <ul><li>Plex, Jellyfin (eval), Portainer Agent, node-exporter</li><li>Managed via <code>deploy_plex.yml</code></li></ul>
-      </div>
-      <div class="card">
-        <span class="edge-label">SSH bootstrap + kubectl :6443 ongoing</span>
-        <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 10L4 4M10 10l6-6M10 10l0 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/><circle cx="4" cy="4" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="16" cy="4" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="18" r="1.6" stroke="currentColor" stroke-width="1.3"/></svg></span>k3s-master01</div>
-        <div class="card-sub"><code>192.168.1.60</code></div>
-        <ul><li>Single-node K3s cluster</li><li>node_exporter (native systemd — no Docker here)</li></ul>
-      </div>
-      <div class="card dashed">
-        <span class="edge-label">NFS only — not managed</span>
-        <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="10" cy="4.5" rx="7" ry="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M3 4.5v5.5c0 1.2 3.1 2.2 7 2.2s7-1 7-2.2V4.5" stroke="currentColor" stroke-width="1.3"/><path d="M3 10v5.5c0 1.2 3.1 2.2 7 2.2s7-1 7-2.2V10" stroke="currentColor" stroke-width="1.3"/></svg></span>truenas01</div>
-        <div class="card-sub"><code>192.168.1.40</code></div>
-        <ul><li>ZFS storage, NFS/SMB exports</li><li>Driven by its own web UI, deliberately</li></ul>
-      </div>
-    </div>
-  </div>
+  <section class="access" aria-labelledby="access-heading">
+    <h2 id="access-heading">How it's reached</h2>
+    <p class="sub">Nothing in the lab accepts inbound connections from the internet except through Cloudflare's tunnel.</p>
+    <ul class="chips">
+      <li><img src="icons/tailscale-light.png" alt=""><span><b>Tailscale</b> — Kyle's devices reach everything; tagged servers (<code>tag:homelab</code>, <code>tag:agent</code>) get no outbound grants</span></li>
+      <li><img src="icons/herdr.png" alt=""><span><b>Herdr</b> — desktop and phone apps drive agent sessions on agents01 over SSH</span></li>
+      <li><img src="icons/github-light.png" alt=""><span><b>GitHub</b> — the runner polls out for jobs; nothing pushes in</span></li>
+      <li><img src="icons/hashicorp-terraform.png" alt=""><span><b>Terraform</b> — runs on the Windows workstation against the Proxmox API</span></li>
+    </ul>
+  </section>
 
-  <div class="github-row">
-    <div class="card">
-      <div class="card-name card-name-row" style="font-size:1rem;"><span class="card-icon"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="5.5" cy="4.5" r="1.8" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="15.5" r="1.8" stroke="currentColor" stroke-width="1.4"/><circle cx="15" cy="10" r="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 6.3v7.4M7.1 9.2c1.6 1.7 3.4 1.9 6.2 1.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>GitHub</div>
-      <div class="card-sub">the same repo, from below this time</div>
-    </div>
-    <div class="github-arrow">
-      &rarr;
-      <span class="label">runner polls for jobs, pulls the repo, runs playbooks locally</span>
-    </div>
-    <div class="card" style="box-shadow: 0 0 0 1px var(--lime) inset;">
-      <div class="card-name card-name-row" style="font-size:1rem; color: var(--lime);"><span class="card-icon" style="color:var(--lime);"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="2.5" width="15" height="6" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="11.5" width="15" height="6" rx="1.2" stroke="currentColor" stroke-width="1.4"/><circle cx="6" cy="5.5" r="0.9" fill="currentColor"/><circle cx="6" cy="14.5" r="0.9" fill="currentColor"/></svg></span>automation01</div>
-      <div class="card-sub">closing the loop</div>
-    </div>
-  </div>
-
-  <div class="legend">
-    <div class="legend-item"><span class="legend-line solid-build"></span>Proxmox — the physical hypervisor every VM below runs on</div>
-    <div class="legend-item"><span class="legend-line solid-hub"></span>automation01 — the bastion, control point for everything</div>
-    <div class="legend-item"><span class="legend-line"></span>Direct SSH / API connection</div>
-    <div class="legend-item"><span class="legend-line dashed"></span>Reachable, but deliberately not centrally managed</div>
-  </div>
-
-  <p class="closing">The pattern underneath all of this: <b>one machine holds the keys and the tools, everything else just gets reached out to.</b> The Windows workstation is the exception — Terraform is a native Windows binary, so it's the one tool that talks to Proxmox directly instead of routing through automation01.</p>
+  <section class="diagram" aria-labelledby="drawio-heading">
+    <h2 id="drawio-heading">The same lab, as a diagram</h2>
+    <p class="sub">Drawn in draw.io and kept in the repo as <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/diagrams/system-map.drawio" target="_blank" rel="noopener">Docs/diagrams/system-map.drawio</a>. Zoom and pan below.</p>
+    <iframe title="Homelab system map, layered diagram" src="https://viewer.diagrams.net/?lightbox=0&amp;nav=1&amp;toolbar=zoom&amp;border=0#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Fkyledupont%2FHomelab%2Fmain%2FDocs%2Fdiagrams%2Fsystem-map.drawio" loading="lazy"></iframe>
+  </section>
 
   <footer>
-    Generated as part of <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Kyle's Homelab</a> — see <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Kubernetes.md" target="_blank" rel="noopener">Docs/Kubernetes.md</a>, <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Ansible.md" target="_blank" rel="noopener">Docs/Ansible.md</a>, and <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Terraform.md" target="_blank" rel="noopener">Docs/Terraform.md</a> for the reasoning behind each piece.
+    Part of <a href="https://github.com/kyledupont/Homelab" target="_blank" rel="noopener">Kyle's Homelab</a>. See <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Roadmap.md" target="_blank" rel="noopener">Docs/Roadmap.md</a>, <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Ansible.md" target="_blank" rel="noopener">Docs/Ansible.md</a> and <a href="https://github.com/kyledupont/Homelab/blob/main/Docs/Terraform.md" target="_blank" rel="noopener">Docs/Terraform.md</a> for the reasoning behind each piece. Logos from the <a href="https://selfh.st/icons/" target="_blank" rel="noopener">selfh.st icon set</a> and each project's own site.
   </footer>
-
 </div>
-<script>
-(function () {
-  var canvas = document.getElementById('netbg');
-  var zone = canvas.closest('.hero-zone');
-  var ctx = canvas.getContext('2d');
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var dpr = Math.min(window.devicePixelRatio || 1, 2);
-  var nodes = [];
-  var W = 0, H = 0;
-  var MAX_DIST = 130;
-
-  function seedNodes() {
-    var count = Math.max(16, Math.min(34, Math.round((W * H) / 16000)));
-    nodes = [];
-    for (var i = 0; i < count; i++) {
-      nodes.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        vx: (Math.random() - 0.5) * 0.22,
-        vy: (Math.random() - 0.5) * 0.22,
-        lime: Math.random() < 0.28
-      });
-    }
-  }
-
-  function resize() {
-    W = zone.offsetWidth;
-    H = zone.offsetHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    seedNodes();
-  }
-
-  function step() {
-    ctx.clearRect(0, 0, W, H);
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      n.x += n.vx; n.y += n.vy;
-      if (n.x < 0 || n.x > W) n.vx *= -1;
-      if (n.y < 0 || n.y > H) n.vy *= -1;
-      n.x = Math.max(0, Math.min(W, n.x));
-      n.y = Math.max(0, Math.min(H, n.y));
-    }
-    for (var i = 0; i < nodes.length; i++) {
-      for (var j = i + 1; j < nodes.length; j++) {
-        var a = nodes[i], b = nodes[j];
-        var dx = a.x - b.x, dy = a.y - b.y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < MAX_DIST) {
-          var alpha = (1 - dist / MAX_DIST) * 0.16;
-          ctx.strokeStyle = 'rgba(208,214,224,' + alpha + ')';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-      }
-    }
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, n.lime ? 1.8 : 1.4, 0, Math.PI * 2);
-      ctx.fillStyle = n.lime ? 'rgba(228,242,34,0.55)' : 'rgba(138,143,152,0.5)';
-      ctx.fill();
-    }
-    if (!reduceMotion) requestAnimationFrame(step);
-  }
-
-  resize();
-  step();
-  window.addEventListener('resize', resize, { passive: true });
-})();
-</script>
 </body>
 </html>

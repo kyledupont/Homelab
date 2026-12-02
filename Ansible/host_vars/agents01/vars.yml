@@ -8,10 +8,10 @@
 #   vault_tailscale_authkey: "tskey-auth-..."  # tagged, single-use
 
 hermes_user: hermes
-hermes_llm_key_var: OPENROUTER_API_KEY   # or ANTHROPIC_API_KEY
+hermes_llm_key_var: ANTHROPIC_API_KEY
 # Not secret, but personal: only these Discord IDs can drive the agent.
-hermes_discord_allowed_users: ""         # Kyle's Discord user ID
-hermes_discord_allowed_channels: ""      # the private #agent channel ID
-hermes_discord_home_channel: ""          # same channel, for proactive messages
+hermes_discord_allowed_users: "98880303669448704"         # Kyle's Discord user ID
+hermes_discord_allowed_channels: "1577452238597787728"      # the private #agent channel ID
+hermes_discord_home_channel: "1577452238597787728"          # same channel, for proactive messages
 
 tailscale_tags: "tag:agent"

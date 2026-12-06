@@ -68,13 +68,19 @@ resource "proxmox_virtual_environment_vm" "plex01" {
   cpu {
     affinity     = null
     architecture = null
-    cores        = 2
+    cores        = 6
     flags        = []
     hotplugged   = 0
     limit        = 0
     numa         = false
     sockets      = 1
-    type         = "qemu64"
+    # "host" passes the i9-9900K's real instruction sets (AVX2 etc.) through;
+    # qemu64 hid them, which made Plex's software transcoder much slower.
+    # Raised from 2 cores 2026-12-06 after a movie stream pinned the VM at
+    # 99% CPU (k3s-master01's 2 vCPUs were freed when it was retired).
+    # Both changes need a reboot (no CPU hotplug), which
+    # reboot_after_update = true does automatically on apply.
+    type         = "host"
   }
 
   disk {

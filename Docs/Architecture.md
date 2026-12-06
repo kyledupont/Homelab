@@ -38,15 +38,11 @@ Proxmox VE 9.2.2 (bare metal, 192.168.1.10, 32GB RAM)
 │       └── pool "tank" — MIRROR (WD Red 4TB + HGST Ultrastar 4TB), resilvered 2026-07-15
 │           └── dataset "media" — exported via NFS + SMB
 │
-├── plex01 (VMID 102) — 192.168.1.50 — 2 vCPU / 4GB RAM / 40GB disk
+├── plex01 (VMID 102) — 192.168.1.50 — 6 vCPU (CPU type host) / 4GB RAM / 40GB disk
 │   └── Docker Compose (Docker/Media/)
 │       ├── plex             :32400 — media at /media, NFS-mounted from truenas01
 │       ├── portainer_agent  :9001  — lets automation01's Portainer manage this host
 │       └── node-exporter    :9100  — added 2026-08-25, scraped by automation01's Prometheus
-│
-├── k3s-master01 — 192.168.1.60 — single-node K3s (control-plane + worker), see Docs/Kubernetes.md
-│   └── node_exporter (native systemd service, not Docker — this host has no Docker daemon,
-│       just k3s's own bundled containerd) :9100 — added 2026-08-25
 │
 └── ubuntu-2404-cloudinit (VMID 9000, template) — reusable base for future Linux VMs
 ```

@@ -55,8 +55,36 @@
       ansible.builtin.command: mountpoint -q {{ media_nfs_mount }}
       changed_when: false
 
+    # Quick Sync hardware transcoding (Docs/PlexHardwareTranscoding.md).
+    # Ubuntu cloud images can ship a kernel without the i915 GPU driver; if
+    # it's missing, install linux-generic, whose kernels include it. That
+    # takes effect on plex01's next reboot.
+    - name: Check whether the i915 GPU driver is available
+      ansible.builtin.command: modinfo i915
+      register: i915_modinfo
+      changed_when: false
+      failed_when: false
+
+    - name: Install a kernel that includes the i915 driver
+      ansible.builtin.apt:
+        name: linux-generic
+        state: present
+        update_cache: true
+      become: true
+      when: i915_modinfo.rc != 0
+
+    - name: Check whether the passed-through iGPU is visible
+      ansible.builtin.stat:
+        path: /dev/dri/renderD128
+      register: igpu_render_node
+
     - name: Start the Plex stack via Docker Compose
-      ansible.builtin.command: docker compose up -d
+      # Adds the iGPU override only when the GPU is actually there, so this
+      # never breaks Plex on a host without it.
+      ansible.builtin.command: >-
+        docker compose -f docker-compose.yml
+        {{ '-f docker-compose.igpu.yml' if igpu_render_node.stat.exists else '' }}
+        up -d
       args:
         chdir: "{{ plex_compose_dir }}"
       register: compose_result

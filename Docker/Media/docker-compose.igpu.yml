@@ -1,0 +1,10 @@
+# Hands the Intel iGPU (passed through from the Proxmox host, see
+# Docs/PlexHardwareTranscoding.md) to Plex for Quick Sync hardware
+# transcoding. Kept in a separate override file on purpose: if /dev/dri
+# doesn't exist in plex01, `docker compose up` refuses to start a container
+# that lists it, which would take Plex down. deploy_plex.yml only adds this
+# file when /dev/dri/renderD128 is present.
+services:
+  plex:
+    devices:
+      - /dev/dri:/dev/dri

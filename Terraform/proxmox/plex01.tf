@@ -123,6 +123,17 @@ resource "proxmox_virtual_environment_vm" "plex01" {
     shared         = 0
   }
 
+  # Intel UHD 630 iGPU for Plex Quick Sync, see Docs/PlexHardwareTranscoding.md.
+  # Referenced through a Proxmox PCI resource mapping, not a raw PCI address:
+  # the bpg provider only allows raw addresses for root@pam password logins,
+  # and this lab's Terraform signs in with an API token.
+  hostpci {
+    device  = "hostpci0"
+    mapping = "plex-igpu"
+    pcie    = false # plex01 is i440fx (machine = null); PCIe needs q35
+    rombar  = true
+  }
+
   operating_system {
     type = "other"
   }

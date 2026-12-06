@@ -96,6 +96,10 @@ Plex Web → Settings → **Transcoder**: tick **Use hardware acceleration when 
 
 Verify: play something with quality set to a lower bitrate to force a transcode. Settings → Dashboard should show the stream as **Transcode (hw)**, and plex01's CPU should stay low.
 
+## Status (2026-12-06)
+
+Steps 1-8 are done. The iGPU is in plex01 (`i915`, `/dev/dri/renderD128`) and passed to both the Plex and Jellyfin containers. **The Plex account has no Plex Pass**, so Plex still transcodes in software. **Jellyfin uses the iGPU:** Dashboard → Playback → Transcoding is set to Intel QuickSync (QSV). That setting lives in Jellyfin's `/config/encoding.xml` in the `jellyfin_config` volume, not in this repo.
+
 ## Rollback
 
 - Plex only: untick the Transcoder settings. Nothing else changes.

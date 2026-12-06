@@ -8,6 +8,8 @@ Career-relevant the same way Terraform/Ansible/Vault were: container orchestrati
 
 Status: **Single-node K3s cluster built and verified 2026-07-24** — `k3s-master01` provisioned via Terraform, K3s installed via Ansible, a real workload deployed and confirmed reachable over HTTP with traffic load-balanced across pods, then torn down (it was a smoke test, not a service worth keeping running).
 
+**Retired.** The `k3s-master01` VM was deleted and its Terraform file removed on 2026-12-01 (commit `45ea5b7`; restore it from git history). On 2026-12-06 the leftovers went too: the `[k3s_hosts]` group in `Ansible/inventory.ini` and the `192.168.1.60:9100` Prometheus target. Its 2 vCPUs went to `plex01`, which was hitting 99% CPU while transcoding. The playbooks and manifests are kept, so rebuilding is: restore the `.tf` from history, `terraform apply`, re-add the inventory group, run `install_k3s.yml`.
+
 **Shelved 2026-11-26.** Nothing runs on the cluster, and `k3s-master01` is no longer part of CI: the `deploy_node_exporter_k3s.yml` step was removed from `deploy-ansible.yml` after the node being down blocked a Class Compass deploy. The playbook, manifests and Terraform file are all kept. To bring it back: power the VM on, run `ansible-playbook playbooks/deploy_node_exporter_k3s.yml` from `automation01`, and re-add the CI step if you want it managed automatically again. Prometheus still lists `192.168.1.60:9100` as a target in `Docker/Monitoring/prometheus.yml`, so it reports that target as down while the VM is off.
 
 ## Why K3s, and why single-node

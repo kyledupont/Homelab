@@ -71,7 +71,7 @@ After `terraform destroy` on `tf-test01`, its resource block was still sitting i
 
 ## Running it
 
-**Careful: `Terraform/proxmox/` now manages real VMs directly** (`automation01`, `plex01`, `k3s-master01`), not just a disposable test resource. `terraform plan` before `apply`, always — check the plan for anything unexpected before approving, and remember that even a single-attribute Computed-field diff can mean a real reboot (see "Gotchas hit").
+**Careful: `Terraform/proxmox/` now manages real VMs directly** (`automation01`, `plex01`, `classcompass01`, `agents01`; `k3s-master01` until it was retired), not just a disposable test resource. `terraform plan` before `apply`, always — check the plan for anything unexpected before approving, and remember that even a single-attribute Computed-field diff can mean a real reboot (see "Gotchas hit").
 
 ```bash
 cd Terraform/proxmox

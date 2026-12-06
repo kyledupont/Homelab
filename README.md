@@ -70,8 +70,7 @@ See **[my portfolio](https://kyledupont.github.io/)** for the professional front
 | plex01 | Docker — Plex, Portainer Agent | ✅ Running |
 | dc01 | Windows Server (AD/DNS/GPO) | Planned |
 | win11-test01 | Test workstation | Planned |
-| k3s-master01 | Kubernetes — single-node K3s (control-plane + worker), see [Docs/Kubernetes.md](Docs/Kubernetes.md) | ✅ Running |
-| k3s-worker01 | Kubernetes | Planned — add if RAM headroom allows |
+| k3s-master01 | Kubernetes — single-node K3s, see [Docs/Kubernetes.md](Docs/Kubernetes.md) | Retired (VM deleted; its vCPUs went to plex01) |
 
 ---
 
@@ -164,7 +163,7 @@ Static IPs (see [Docs/Network.md](Docs/Network.md) for full detail)
 | truenas01 | 192.168.1.40 |
 | plex01 | 192.168.1.50 |
 | dc01 | Reserved: 192.168.1.30 |
-| k3s-master01 | 192.168.1.60 |
+| k3s-master01 | Retired (was 192.168.1.60) |
 
 ---
 

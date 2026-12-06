@@ -8,3 +8,9 @@ services:
   plex:
     devices:
       - /dev/dri:/dev/dri
+  # Jellyfin gets the iGPU too: unlike Plex, its hardware transcoding is free
+  # (Plex needs Plex Pass, which this account doesn't have as of 2026-12-06).
+  # Both can share /dev/dri at the same time.
+  jellyfin:
+    devices:
+      - /dev/dri:/dev/dri

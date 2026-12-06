@@ -20,6 +20,15 @@
       register: plex_pull
       changed_when: "'Already up to date' not in plex_pull.stdout"
 
+    - name: Let Claude Code on agents01 SSH in as kyle
+      # Dedicated key generated on agents01 2026-12-06 (private half never
+      # leaves agents01). Public key, safe to commit. Revoke: set
+      # state: absent here and deploy.
+      ansible.posix.authorized_key:
+        user: kyle
+        key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2rDWF0BPXZ2NP0G3Hh68t+KOmsvAoM9TUzALy7odZi agents01-claude-homelab-2026-12-06"
+        state: present
+
     - name: Confirm Docker is present (this playbook does not install Docker)
       ansible.builtin.command: docker --version
       register: docker_version

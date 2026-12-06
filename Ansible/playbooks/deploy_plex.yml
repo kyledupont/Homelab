@@ -38,6 +38,24 @@
       ansible.builtin.debug:
         msg: "{{ docker_version.stdout }}"
 
+    - name: Ensure the QEMU guest agent is installed and running
+      # plex01.tf declares agent { enabled = true }, so the bpg provider asks
+      # the agent for network info on every plan. Without it, plan waits the
+      # full 15m timeout and fails with "Plugin did not respond" (2026-12-06).
+      # It also lets Proxmox shut the VM down cleanly.
+      ansible.builtin.apt:
+        name: qemu-guest-agent
+        state: present
+      become: true
+
+    - name: Start the QEMU guest agent
+      # Static unit, started by udev when the virtio port exists; enabling
+      # isn't possible, so just make sure it's running now.
+      ansible.builtin.systemd:
+        name: qemu-guest-agent
+        state: started
+      become: true
+
     - name: Ensure nfs-common is installed
       ansible.builtin.apt:
         name: nfs-common

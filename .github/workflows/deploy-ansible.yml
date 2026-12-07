@@ -67,6 +67,11 @@ jobs:
       # is shelved (see Docs/Kubernetes.md). The playbook is kept -- run it by
       # hand if the node comes back, or re-add this step.
 
+      - name: Run authorize_agents01 playbook
+        if: github.event_name != 'repository_dispatch'
+        working-directory: Ansible
+        run: ansible-playbook playbooks/authorize_agents01.yml
+
       # Public DNS + tunnel watchdog for classcompass01 (see the playbook's
       # header). Changes host networking, so it runs on pushes here, not on
       # every Class-Compass site deploy.

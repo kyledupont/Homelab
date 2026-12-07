@@ -1,0 +1,24 @@
+---
+# Lets Claude Code on agents01 SSH into automation01 as kyle, so it can
+# diagnose and fix automation01 on its own (for example the DNS outage of
+# 2026-12-06/07, when the Actions runner sat offline for 17h). kyle has
+# passwordless sudo and is in the docker group here, so this is full access,
+# the same as agents01 already has on plex01 (deploy_plex.yml),
+# classcompass01 and Proxmox.
+#
+# Same dedicated key as deploy_plex.yml: generated on agents01 2026-12-06,
+# private half never leaves agents01. Public key, safe to commit.
+# agents01's ~/.ssh/config (kept by hand) has a matching "Host automation01"
+# entry. Revoke: set state: absent here and deploy.
+#
+# Run by CI (deploy-ansible.yml) on pushes.
+- name: Authorize agents01's Claude Code key on automation01
+  hosts: automation01
+  become: false
+
+  tasks:
+    - name: Let Claude Code on agents01 SSH in as kyle
+      ansible.posix.authorized_key:
+        user: kyle
+        key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2rDWF0BPXZ2NP0G3Hh68t+KOmsvAoM9TUzALy7odZi agents01-claude-homelab-2026-12-06"
+        state: present

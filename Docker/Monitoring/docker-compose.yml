@@ -50,6 +50,10 @@ services:
       - "--path.procfs=/host/proc"
       - "--path.sysfs=/host/sys"
       - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+      # Custom health metrics (homelab_*) written by the homelab-health timer
+      # on the host (deploy_monitoring.yml). Uptime Kuma alerts on them via
+      # Prometheus's query API. Path is under the read-only / mount above.
+      - "--collector.textfile.directory=/rootfs/var/lib/node_exporter/textfile_collector"
 
 volumes:
   prometheus_data:

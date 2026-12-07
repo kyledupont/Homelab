@@ -12,7 +12,116 @@
   hosts: automation01
   become: false
 
+  vars:
+    textfile_dir: /var/lib/node_exporter/textfile_collector
+    runner_unit: actions.runner.Dup0n7-Homelab.automation01.service
+
   tasks:
+    # --- automation01 health metrics (added 2026-12-07) ----------------------
+    # After the 2026-12-06 reboot, automation01 lost outside DNS and the
+    # GitHub Actions runner sat "offline" for 17h with nothing alerting. This
+    # timer publishes 0/1 health metrics through node-exporter's textfile
+    # collector. Prometheus scrapes them, and Uptime Kuma checks them through
+    # Prometheus's query API and alerts on Discord. Plain metrics, so no
+    # Uptime Kuma push token has to live on this host, and Grafana can graph
+    # them too.
+    - name: Create the node-exporter textfile directory
+      ansible.builtin.file:
+        path: "{{ textfile_dir }}"
+        state: directory
+        mode: "0755"
+      become: true
+
+    - name: Install the health metrics script
+      ansible.builtin.copy:
+        dest: /usr/local/bin/homelab-health-metrics
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          # Managed by Ansible (deploy_monitoring.yml). Writes 0/1 gauges for
+          # node-exporter's textfile collector. 1 = healthy.
+          set -u
+          out={{ textfile_dir }}/homelab_health.prom
+
+          ok() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
+
+          dns=$(ok getent hosts api.github.com)
+          github=$(ok curl -fsS -o /dev/null -m 10 https://api.github.com)
+          runner_active=$(ok systemctl is-active --quiet {{ runner_unit }})
+
+          # Connected to GitHub = the runner's latest connection message is
+          # "Listening for Jobs" or "Runner reconnected", not a connect error.
+          last=$(journalctl -u {{ runner_unit }} -o cat --no-pager -n 500 \
+            | grep -E "Listening for Jobs|Runner reconnected|Runner connect error" | tail -1)
+          case "$last" in
+            *"connect error"*|"") runner_connected=0 ;;
+            *) runner_connected=1 ;;
+          esac
+          # A stopped runner keeps its last "Listening for Jobs" line in the
+          # journal, so it isn't connected unless the service is running too.
+          [ "$runner_active" = 1 ] || runner_connected=0
+
+          tmp=$(mktemp "$out.XXXX")
+          cat > "$tmp" <<EOF
+          # HELP homelab_dns_ok 1 if automation01 can resolve outside names (api.github.com).
+          # TYPE homelab_dns_ok gauge
+          homelab_dns_ok $dns
+          # HELP homelab_github_reachable_ok 1 if automation01 can reach https://api.github.com.
+          # TYPE homelab_github_reachable_ok gauge
+          homelab_github_reachable_ok $github
+          # HELP homelab_runner_active 1 if the GitHub Actions runner service is running.
+          # TYPE homelab_runner_active gauge
+          homelab_runner_active $runner_active
+          # HELP homelab_runner_connected 1 if the runner's last connection message was a success.
+          # TYPE homelab_runner_connected gauge
+          homelab_runner_connected $runner_connected
+          # HELP homelab_health_last_run_timestamp_seconds When this check last ran.
+          # TYPE homelab_health_last_run_timestamp_seconds gauge
+          homelab_health_last_run_timestamp_seconds $(date +%s)
+          EOF
+          chmod 0644 "$tmp"
+          mv "$tmp" "$out"
+      become: true
+
+    - name: Install the health metrics service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/homelab-health-metrics.service
+        mode: "0644"
+        content: |
+          # Managed by Ansible (deploy_monitoring.yml).
+          [Unit]
+          Description=Write automation01 health metrics for node-exporter
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/bin/homelab-health-metrics
+      become: true
+
+    - name: Install the health metrics timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/homelab-health-metrics.timer
+        mode: "0644"
+        content: |
+          # Managed by Ansible (deploy_monitoring.yml).
+          [Unit]
+          Description=Refresh automation01 health metrics every minute
+
+          [Timer]
+          OnBootSec=1min
+          OnUnitActiveSec=1min
+
+          [Install]
+          WantedBy=timers.target
+      become: true
+
+    - name: Enable and start the health metrics timer
+      ansible.builtin.systemd_service:
+        name: homelab-health-metrics.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
     - name: Write Grafana .env from the vault-encrypted admin password
       ansible.builtin.template:
         src: ../templates/grafana.env.j2

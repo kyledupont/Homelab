@@ -29,6 +29,9 @@
       ansible.builtin.command: tailscale status --json
       register: ts_status
       changed_when: false
+      # Read-only, so run it in --check too; otherwise the next task's
+      # `when` has no stdout to parse and check mode fails.
+      check_mode: false
       failed_when: false
 
     - name: Join tailnet and advertise the LAN
@@ -36,5 +39,35 @@
       ansible.builtin.command: >
         tailscale up --authkey={{ vault_tailscale_router_authkey }}
         --advertise-tags=tag:homelab --advertise-routes={{ lan_cidr }}
-        --hostname=automation01
+        --hostname=automation01 --accept-dns=false
       no_log: true
+
+    # automation01 must not use MagicDNS (100.100.100.100). This host has
+    # systemd-resolved's stub listener off (DNSStubListener=no, so Pi-hole can
+    # have port 53), so Tailscale overwrote /etc/resolv.conf directly with
+    # MagicDNS only. The tailnet has no upstream resolvers set, so MagicDNS
+    # answered SERVFAIL for every outside name. After the reboot on 2026-12-06
+    # nothing on automation01 could resolve (the Actions runner sat "offline"
+    # for 17h, and n8n/Uptime Kuma couldn't reach the internet). This is a
+    # server: it only needs LAN DNS, not tailnet names.
+    - name: Stop Tailscale from managing DNS on this host
+      ansible.builtin.command: tailscale set --accept-dns=false
+      changed_when: false
+
+    # Turning accept-dns off doesn't restore the file Tailscale overwrote.
+    # With the stub listener off, the right target is resolved's list of real
+    # upstream servers (not stub-resolv.conf, which points at the disabled
+    # 127.0.0.53 listener).
+    - name: Point /etc/resolv.conf at systemd-resolved's upstream servers
+      ansible.builtin.file:
+        src: ../run/systemd/resolve/resolv.conf
+        dest: /etc/resolv.conf
+        state: link
+        force: true
+      notify: Restart systemd-resolved
+
+  handlers:
+    - name: Restart systemd-resolved
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        state: restarted

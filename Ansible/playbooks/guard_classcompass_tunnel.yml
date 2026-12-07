@@ -1,0 +1,184 @@
+---
+# Keeps classcompass.io from staying down after a reboot. Added 2026-12-06
+# after an outage of about 4.5 hours.
+#
+# What happened: classcompass01 and the AT&T gateway rebooted together. While
+# the gateway was still booting it answered DNS queries with its own IP, so
+# cloudflared resolved Cloudflare's edge to 192.168.1.254. cloudflared looks up
+# the edge only once, at startup, so it kept dialing the router on port 7844
+# ("connection refused") until someone restarted it. Cloudflare showed error
+# 1033 (no connector online) the whole time.
+#
+# Two guards, each enough on its own:
+# 1. Public DNS: the VM asks Cloudflare's resolvers (1.1.1.1) instead of the
+#    gateway. A booting gateway then can't return a wrong answer. At worst the
+#    lookup fails, and cloudflared retries it. Nothing on this host needs LAN
+#    names (the database is reached by IP, 192.168.1.20).
+# 2. Watchdog: a systemd timer checks cloudflared's /ready endpoint every
+#    2 minutes and restarts the container after 3 failed checks in a row.
+#    That covers any other way the tunnel gets stuck.
+#
+# Run by CI (deploy-ansible.yml) on pushes, not on Class-Compass site deploys.
+- name: Guard the classcompass.io Cloudflare tunnel
+  hosts: classcompass01
+  become: true
+  vars:
+    netplan_file: /etc/netplan/50-cloud-init.yaml
+    public_dns:
+      - 1.1.1.1
+      - 1.0.0.1
+      - "2606:4700:4700::1111"
+      - "2606:4700:4700::1001"
+    cloudflared_container: classcompass-cloudflared
+    # Failed checks in a row before a restart. At one check every 2 minutes,
+    # 3 means about 6 minutes, which leaves room for a normal deploy or boot.
+    watchdog_max_failures: 3
+
+  handlers:
+    - name: Apply netplan
+      ansible.builtin.command: netplan apply
+
+    - name: Reload networkd
+      ansible.builtin.shell: networkctl reload && networkctl reconfigure eth0
+
+    - name: Restart cloudflared so it re-resolves with the new DNS
+      ansible.builtin.command: docker restart {{ cloudflared_container }}
+      # Not fatal: on a fresh host the stack may not be deployed yet.
+      failed_when: false
+
+  tasks:
+    # --- 1. Public DNS -------------------------------------------------------
+
+    # cloud-init wrote 50-cloud-init.yaml on first boot. Without this it could
+    # rewrite the file (and put the gateway back) if the instance ever looked
+    # new to it, for example after a Proxmox cloud-init change.
+    - name: Stop cloud-init from managing network config
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+        content: |
+          # Managed by Ansible (guard_classcompass_tunnel.yml). Netplan's DNS
+          # is set by Ansible now, so cloud-init must not regenerate it.
+          network: {config: disabled}
+        mode: "0644"
+
+    - name: Read the current netplan config
+      ansible.builtin.slurp:
+        src: "{{ netplan_file }}"
+      register: netplan_raw
+
+    # A separate 60-*.yaml override would not work here: netplan appends
+    # lists across files, so the gateway would stay first in the DNS list.
+    # This edits only the DNS keys and leaves address and routes as they are.
+    # ra-overrides stops the gateway's IPv6 router advertisements from adding
+    # it back as a DNS server.
+    - name: Point eth0 at public DNS and ignore DNS from router advertisements
+      ansible.builtin.copy:
+        dest: "{{ netplan_file }}"
+        content: >-
+          {{ (netplan_raw.content | b64decode | from_yaml)
+             | combine({'network': {'ethernets': {'eth0': {
+                 'nameservers': {'addresses': public_dns},
+                 'ra-overrides': {'use-dns': false}}}}}, recursive=True)
+             | to_nice_yaml(indent=2) }}
+        mode: "0600"
+        backup: true
+      notify:
+        - Apply netplan
+        - Restart cloudflared so it re-resolves with the new DNS
+
+    # The gateway also sends its own IPv6 address (2600:...::1) as a DNS
+    # server over DHCPv6. networkd starts DHCPv6 because the gateway's router
+    # advertisement asks for it, not because netplan enables it, so netplan
+    # ignores dhcp6-overrides here (checked 2026-12-06). A networkd drop-in
+    # for the file netplan generates sets the same option directly.
+    - name: Ignore DNS servers handed out over DHCPv6
+      ansible.builtin.copy:
+        dest: /etc/systemd/network/10-netplan-eth0.network.d/50-no-dhcp6-dns.conf
+        content: |
+          # Managed by Ansible (guard_classcompass_tunnel.yml).
+          [DHCPv6]
+          UseDNS=false
+        mode: "0644"
+      notify:
+        - Reload networkd
+        - Restart cloudflared so it re-resolves with the new DNS
+
+    # --- 2. Watchdog ---------------------------------------------------------
+
+    - name: Install the cloudflared watchdog script
+      ansible.builtin.copy:
+        dest: /usr/local/bin/cloudflared-watchdog
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          # Managed by Ansible (guard_classcompass_tunnel.yml).
+          # Restarts the cloudflared container when its tunnel has had no live
+          # connection for {{ watchdog_max_failures }} checks in a row.
+          # cloudflared serves /ready on port 20241 inside its own container:
+          # HTTP 200 when at least one connection to Cloudflare is up, 503 if not.
+          set -u
+          container={{ cloudflared_container }}
+          max_failures={{ watchdog_max_failures }}
+          state=/run/cloudflared-watchdog.failures
+
+          # Not running (stopped, or mid-deploy): leave it to Docker and Ansible.
+          if [ "$(docker inspect -f '{{ '{{' }}.State.Running{{ '}}' }}' "$container" 2>/dev/null)" != "true" ]; then
+            echo "$container is not running; skipping"
+            exit 0
+          fi
+
+          ip=$(docker inspect -f '{{ '{{' }}range .NetworkSettings.Networks{{ '}}' }}{{ '{{' }}.IPAddress{{ '}}' }}{{ '{{' }}end{{ '}}' }}' "$container")
+          code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://$ip:20241/ready")
+
+          if [ "$code" = "200" ]; then
+            rm -f "$state"
+            exit 0
+          fi
+
+          failures=$(( $(cat "$state" 2>/dev/null || echo 0) + 1 ))
+          echo "$failures" > "$state"
+          echo "tunnel not ready (HTTP $code), failure $failures of $max_failures"
+
+          if [ "$failures" -ge "$max_failures" ]; then
+            echo "restarting $container"
+            docker restart "$container"
+            rm -f "$state"
+          fi
+
+    - name: Install the cloudflared watchdog service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cloudflared-watchdog.service
+        mode: "0644"
+        content: |
+          # Managed by Ansible (guard_classcompass_tunnel.yml).
+          [Unit]
+          Description=Restart cloudflared if the classcompass.io tunnel is down
+          After=docker.service
+          Requires=docker.service
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/bin/cloudflared-watchdog
+
+    - name: Install the cloudflared watchdog timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cloudflared-watchdog.timer
+        mode: "0644"
+        content: |
+          # Managed by Ansible (guard_classcompass_tunnel.yml).
+          [Unit]
+          Description=Check the classcompass.io tunnel every 2 minutes
+
+          [Timer]
+          OnBootSec=2min
+          OnUnitActiveSec=2min
+
+          [Install]
+          WantedBy=timers.target
+
+    - name: Enable and start the watchdog timer
+      ansible.builtin.systemd_service:
+        name: cloudflared-watchdog.timer
+        enabled: true
+        state: started
+        daemon_reload: true

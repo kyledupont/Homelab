@@ -67,6 +67,14 @@ jobs:
       # is shelved (see Docs/Kubernetes.md). The playbook is kept -- run it by
       # hand if the node comes back, or re-add this step.
 
+      # Public DNS + tunnel watchdog for classcompass01 (see the playbook's
+      # header). Changes host networking, so it runs on pushes here, not on
+      # every Class-Compass site deploy.
+      - name: Run guard_classcompass_tunnel playbook
+        if: github.event_name != 'repository_dispatch'
+        working-directory: Ansible
+        run: ansible-playbook playbooks/guard_classcompass_tunnel.yml
+
       # The two classcompass01 steps below have no `if:`, so they run on
       # every trigger, including Class-Compass's repository_dispatch.
       - name: Run bootstrap_docker playbook (classcompass01)

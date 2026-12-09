@@ -50,9 +50,10 @@
           runner_active=$(ok systemctl is-active --quiet {{ runner_unit }})
 
           # Connected to GitHub = the runner's latest connection message is
-          # "Listening for Jobs" or "Runner reconnected", not a connect error.
+          # "Listening for Jobs", "Runner reconnected" or "Connected to GitHub"
+          # (or it has since run a job), not a connect error.
           last=$(journalctl -u {{ runner_unit }} -o cat --no-pager -n 500 \
-            | grep -E "Listening for Jobs|Runner reconnected|Runner connect error" | tail -1)
+            | grep -E "Listening for Jobs|Runner reconnected|Connected to GitHub|Running job|Runner connect error" | tail -1)
           case "$last" in
             *"connect error"*|"") runner_connected=0 ;;
             *) runner_connected=1 ;;

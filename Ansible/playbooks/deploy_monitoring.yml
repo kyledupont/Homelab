@@ -15,6 +15,11 @@
   vars:
     textfile_dir: /var/lib/node_exporter/textfile_collector
     runner_unit: actions.runner.Dup0n7-Homelab.automation01.service
+    runner_repo: kyledupont/Homelab
+    runner_name: automation01
+    # Read-only fine-grained token (Homelab repo, Administration: read), put
+    # on the host by hand, root-only. Never in git or Ansible Vault.
+    runner_token_file: /etc/homelab/github-runner-token
 
   tasks:
     # --- automation01 health metrics (added 2026-12-07) ----------------------
@@ -49,17 +54,25 @@
           github=$(ok curl -fsS -o /dev/null -m 10 https://api.github.com)
           runner_active=$(ok systemctl is-active --quiet {{ runner_unit }})
 
-          # Connected to GitHub = the runner's latest connection message is
-          # "Listening for Jobs", "Runner reconnected" or "Connected to GitHub"
-          # (or it has since run a job), not a connect error.
-          last=$(journalctl -u {{ runner_unit }} -o cat --no-pager -n 500 \
-            | grep -E "Listening for Jobs|Runner reconnected|Connected to GitHub|Running job|Runner connect error" | tail -1)
-          case "$last" in
-            *"connect error"*|"") runner_connected=0 ;;
-            *) runner_connected=1 ;;
-          esac
-          # A stopped runner keeps its last "Listening for Jobs" line in the
-          # journal, so it isn't connected unless the service is running too.
+          # Connected to GitHub = GitHub itself lists the runner as "online".
+          # (Reading the runner's journal missed silent reconnects: after a
+          # broker 500 on 2026-12-11 it recovered without logging anything.)
+          # runner_api_ok says whether GitHub could be asked at all, so a
+          # missing or expired token shows up as its own metric.
+          runner_api_ok=0
+          runner_connected=0
+          if [ -r {{ runner_token_file }} ]; then
+            # The header comes from a file descriptor, so the token never
+            # appears in the process list.
+            status=$(curl -fsS -m 10 \
+                -H @<(printf 'Authorization: Bearer %s\n' "$(tr -d '[:space:]' < {{ runner_token_file }})") \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/{{ runner_repo }}/actions/runners?per_page=100" \
+              | jq -er --arg n "{{ runner_name }}" '[.runners[] | select(.name == $n) | .status][0] // "missing"') \
+              && runner_api_ok=1
+            [ "${status:-}" = online ] && runner_connected=1
+          fi
+          # A stopped service is never connected, whatever GitHub says.
           [ "$runner_active" = 1 ] || runner_connected=0
 
           tmp=$(mktemp "$out.XXXX")
@@ -73,9 +86,12 @@
           # HELP homelab_runner_active 1 if the GitHub Actions runner service is running.
           # TYPE homelab_runner_active gauge
           homelab_runner_active $runner_active
-          # HELP homelab_runner_connected 1 if the runner's last connection message was a success.
+          # HELP homelab_runner_connected 1 if GitHub lists the runner as online.
           # TYPE homelab_runner_connected gauge
           homelab_runner_connected $runner_connected
+          # HELP homelab_runner_api_ok 1 if GitHub's runner API answered using {{ runner_token_file }}.
+          # TYPE homelab_runner_api_ok gauge
+          homelab_runner_api_ok $runner_api_ok
           # HELP homelab_health_last_run_timestamp_seconds When this check last ran.
           # TYPE homelab_health_last_run_timestamp_seconds gauge
           homelab_health_last_run_timestamp_seconds $(date +%s)

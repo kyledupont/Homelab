@@ -98,13 +98,35 @@
 
     # The image is built in GitHub Actions (Class-Compass's build-image.yml).
     # This host only pulls it: no `next build` here, so 2 GB RAM is enough.
+    # Only the app's own image is pulled here, so a deploy can't be failed by
+    # an unrelated image (2026-12-11: a Docker Hub TLS timeout on
+    # portainer/agent failed a plain `docker compose pull`, and the site
+    # stayed on the old build).
     - name: Pull the class-compass image built in CI
-      ansible.builtin.command: docker compose pull
+      ansible.builtin.command: docker compose pull class-compass
       args:
         chdir: "{{ classcompass_repo_dir }}"
       environment:
         IMAGE_TAG: "{{ classcompass_image_tag }}"
       changed_when: true
+
+    # cloudflared and portainer_agent track :latest on Docker Hub. Updating
+    # them is best effort: if Docker Hub is down, they keep running on the
+    # image already on the host and get updated on the next deploy.
+    - name: Pull the sidecar images (best effort)
+      ansible.builtin.command: docker compose pull cloudflared portainer_agent
+      args:
+        chdir: "{{ classcompass_repo_dir }}"
+      register: sidecar_pull
+      failed_when: false
+      changed_when: sidecar_pull.rc == 0
+
+    - name: Warn that the sidecar images were not updated
+      ansible.builtin.debug:
+        msg: >-
+          Could not pull cloudflared/portainer_agent (rc={{ sidecar_pull.rc }}); keeping the
+          images already on the host. {{ sidecar_pull.stderr_lines | default([]) | last | default('') }}
+      when: sidecar_pull.rc != 0
 
     - name: Start the class-compass stack on the pulled image
       ansible.builtin.command: docker compose up -d --remove-orphans

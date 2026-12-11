@@ -124,7 +124,11 @@ only uses ~110 MB. Building on the production box also meant a bad build could t
    `client_payload.image_tag: <commit-sha>`.
 3. `deploy-ansible.yml` passes that tag to `deploy_classcompass.yml` as `-e classcompass_image_tag=...`.
    The playbook checks out the same commit (for `docker-compose.yml` and `data/`), logs in to GHCR,
-   runs `docker compose pull` + `up -d` with `IMAGE_TAG=<sha>`, and prunes images older than a week.
+   runs `docker compose pull class-compass` + `up -d` with `IMAGE_TAG=<sha>`, and prunes images older than a week.
+   The sidecars (`cloudflared`, `portainer_agent`) are pulled in a separate best-effort step: if Docker Hub
+   is unreachable they keep their current image and the site still deploys. Before 2026-12-11 one plain
+   `docker compose pull` pulled all three, so a Docker Hub TLS timeout on `portainer/agent` failed the
+   deploy of PR #51 and the site stayed on the old build until the job was re-run.
 
 Tagging by SHA (not just `latest`) means every deploy names an exact, immutable build. **Rollback** =
 re-run the playbook with an older SHA:
